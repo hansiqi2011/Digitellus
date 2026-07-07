@@ -1,0 +1,150 @@
+class_name Weapon
+extends Node
+
+## 武器基类（Node）。
+## 持有基础属性，管理攻击冷却，创建并维护 HitArea（Area2D）。
+## 子类可 override on_hit() 实现特殊效果；
+## override _apply_config() 以处理武器专属 JSON 字段。
+##
+## 物理层约定：
+##   HitArea collision_layer = 0（不作为被检测目标）
+##   HitArea collision_mask  = layer 2（"enemy"）← 检测敌人
+##   玩家实体本身 collision_layer 含 layer 1（"player"）
+
+# ══════════════════════════════════════════════════════════════
+# 配置伪常量（由 WeaponFactory 写入）
+# ══════════════════════════════════════════════════════════════
+
+## 武器名称。
+var weapon_name: String = ""
+
+## 每次挥击的基础伤害值。
+var damage: int = 10
+
+## 攻击范围（px），决定 HitArea 的形状半径。
+var range: float = 80.0
+
+## 两次攻击之间的最短间隔（s）。
+var cooldown: float = 0.5
+
+## 重量类型："light"（轻型）/ "heavy"（重型）。
+var weight: String = "light"
+
+## 刃型类型："sharp"（锐器）/ "blunt"（钝器）。
+var edge_type: String = "sharp"
+
+# ══════════════════════════════════════════════════════════════
+# 运行时状态
+# ══════════════════════════════════════════════════════════════
+
+var _cooldown_timer: float = 0.0
+var _hit_area: Area2D
+
+## 挥击瞬间宿主的速度（px/s），由 swing() 写入，供 on_hit() 读取。
+## 子类特殊效果（如速度加成伤害）通过此字段获取冲击速度。
+var _swing_velocity: Vector2 = Vector2.ZERO
+
+# ══════════════════════════════════════════════════════════════
+# Debug Draw 颜色
+# ══════════════════════════════════════════════════════════════
+
+const _COLOR_RANGE:     Color = Color(1.0, 0.85, 0.2, 0.25)  # 黄色半透明：攻击范围
+const _COLOR_RANGE_RIM: Color = Color(1.0, 0.85, 0.2, 0.9)   # 黄色实线：攻击范围边框
+
+# ══════════════════════════════════════════════════════════════
+# LIFECYCLE
+# ══════════════════════════════════════════════════════════════
+
+func _ready() -> void:
+	_setup_hit_area()
+
+func _process(delta: float) -> void:
+	if _cooldown_timer > 0.0:
+		_cooldown_timer -= delta
+
+# ══════════════════════════════════════════════════════════════
+# HitArea 初始化
+# ══════════════════════════════════════════════════════════════
+
+func _setup_hit_area() -> void:
+	_hit_area = Area2D.new()
+	_hit_area.name = "HitArea"
+	# 不作为被检测目标，只主动检测 layer 2（enemy）
+	_hit_area.collision_layer = 0
+	_hit_area.collision_mask  = 2  # layer 2 = enemy
+
+	var shape := CircleShape2D.new()
+	shape.radius = range / 2.0
+
+	var col := CollisionShape2D.new()
+	col.shape = shape
+	_hit_area.add_child(col)
+	add_child(_hit_area)
+
+	# 默认朝右
+	_hit_area.position = Vector2(range / 2.0, 0.0)
+
+# ══════════════════════════════════════════════════════════════
+# PUBLIC API
+# ══════════════════════════════════════════════════════════════
+
+## 冷却是否结束，可以挥击。
+func can_swing() -> bool:
+	return _cooldown_timer <= 0.0
+
+## 执行挥击。
+## facing_right：宿主当前朝向，决定 HitArea 偏移方向。
+## host_velocity：宿主挥击瞬间的速度，写入 _swing_velocity 供 on_hit() 使用。
+func swing(facing_right: bool, host_velocity: Vector2 = Vector2.ZERO) -> void:
+	if not can_swing():
+		return
+
+	_swing_velocity = host_velocity
+
+	# 根据朝向设置 HitArea 位置
+	var offset_x := range / 2.0 if facing_right else -range / 2.0
+	_hit_area.position = Vector2(offset_x, 0.0)
+
+	# 查询 HitArea 内的重叠实体并触发 on_hit
+	var overlapping := _hit_area.get_overlapping_bodies()
+	for body in overlapping:
+		if body is Entity:
+			on_hit(body as Entity)
+
+	_cooldown_timer = cooldown
+
+## 命中回调。子类 override 以实现特殊效果。
+## 基类默认对目标造成 damage 伤害。
+func on_hit(target: Entity) -> void:
+	print(damage)
+	target.take_damage(damage, self)
+
+# ══════════════════════════════════════════════════════════════
+# DEBUG DRAW
+# ══════════════════════════════════════════════════════════════
+
+## 绘制攻击范围调试图形，随朝向偏移到正确一侧。
+## 由宿主（Player）的 _draw() 中调用，传入 self 和当前朝向。
+func draw_debug(canvas: CanvasItem, facing_right: bool) -> void:
+	var offset_x := range / 2.0 if facing_right else -range / 2.0
+	var center   := Vector2(offset_x, 0.0)
+	canvas.draw_circle(center, range / 2.0, _COLOR_RANGE)
+	canvas.draw_arc(center, range / 2.0, 0.0, TAU, 32, _COLOR_RANGE_RIM, 1.5)
+
+# ══════════════════════════════════════════════════════════════
+# CONFIG APPLICATION（由 WeaponFactory 调用）
+# ══════════════════════════════════════════════════════════════
+
+## 从 JSON Dictionary 批量设置属性。
+## 子类 override 时需在开头调用 super._apply_config(data)。
+func _apply_config(data: Dictionary) -> void:
+	if data.has("name"):      weapon_name = str(data["name"])
+	if data.has("damage"):    damage      = int(data["damage"])
+	if data.has("range"):     range       = float(data["range"])
+	if data.has("cooldown"):  cooldown    = float(data["cooldown"])
+	if data.has("weight"):    weight      = str(data["weight"])
+	if data.has("edge_type"): edge_type   = str(data["edge_type"])
+
+## 返回冷却剩余时间（s），供 HUD 读取。
+func get_cooldown_remaining() -> float:
+	return maxf(_cooldown_timer, 0.0)

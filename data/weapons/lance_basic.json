@@ -1,0 +1,10 @@
+{
+    "weapon_type": "lance",
+    "name": "骑枪",
+    "damage": 15,
+    "range": 130.0,
+    "cooldown": 1.2,
+    "weight": "heavy",
+    "edge_type": "sharp",
+    "speed_damage_scale": 0.05
+}
