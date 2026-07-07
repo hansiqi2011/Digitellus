@@ -1,0 +1,59 @@
+{
+    "entity_type": "KAsR-03",
+    "state": {
+        "max_hp": 100
+    },
+    "abilities": {
+        "allow_move": true,
+        "allow_attack": true
+    },
+    "combat": {
+        "attack": 12,
+        "defense": 4
+    },
+    "movement": {
+        "air_control": 0.0,
+        "gravity_scale": 1.0,
+        "allow_jump": false,
+        "jump_force": -400.0,
+        "default_mode": "walk",
+        "modes": {
+            "walk": {
+                "speed": 100.0,
+                "tau_accel": 0.25,
+                "tau_brake": 0.15
+            },
+            "chase": {
+                "speed": 150.0,
+                "tau_accel": 0.20,
+                "tau_brake": 0.20
+            }
+        }
+    },
+    "ai": {
+        "movement": {
+            "type": "patrol_chase",
+            "trigger_range": 200.0,
+            "disengage_range": 500.0,
+            "states": {
+                "patrol": {
+                    "type": "patrol",
+                    "patrol_range": 200.0
+                },
+                "chase": {
+                    "type": "chase"
+                }
+            }
+        },
+        "attack": {
+            "type": "melee_attack",
+            "deciders": {
+                "melee": {
+                    "type": "melee",
+                    "attack_range": 80.0,
+                    "attack_cooldown": 1.5
+                }
+            }
+        }
+    }
+}

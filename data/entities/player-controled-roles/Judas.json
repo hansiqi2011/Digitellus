@@ -1,0 +1,39 @@
+{
+    "entity_type": "player",
+    "state": {
+        "max_hp": 100
+    },
+    "abilities": {
+        "allow_move": true,
+        "allow_attack": true
+    },
+    "combat": {
+        "attack": 15,
+        "defense": 8,
+        "attack_range": 80.0
+    },
+    "movement": {
+        "air_control": 0.5,
+        "gravity_scale": 1.0,
+        "allow_jump": true,
+        "jump_force": -400.0,
+        "default_mode": "walk",
+        "modes": {
+            "walk": {
+                "speed": 400.0,
+                "tau_accel": 0.10,
+                "tau_brake": 0.10
+            },
+            "sprint": {
+                "speed": 800.0,
+                "tau_accel": 0.10,
+                "tau_brake": 0.10
+            }
+        }
+    },
+    "stamina": {
+        "max_stamina": 100.0,
+        "drain_rate": 25.0,
+        "regen_rate": 15.0
+    }
+}
