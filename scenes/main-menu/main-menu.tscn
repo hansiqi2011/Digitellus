@@ -1,0 +1,30 @@
+[gd_scene format=3 uid="uid://ccr0etp0ianv6"]
+
+[ext_resource type="PackedScene" uid="uid://base00000001" path="res://scenes/base.tscn" id="1_base"]
+[ext_resource type="Script" path="res://scenes/main-menu/main-menu.gd" id="2_mainmenu"]
+
+[node name="Control" instance=ExtResource("1_base")]
+script = ExtResource("2_mainmenu")
+
+[node name="Label" type="Label" parent="." unique_id=1262871296]
+layout_mode = 0
+offset_right = 40.0
+offset_bottom = 23.0
+text = "this is main menu scene."
+
+[node name="StartButton" type="Button" parent="." unique_id=2001000001]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -80.0
+offset_top = -20.0
+offset_right = 80.0
+offset_bottom = 20.0
+grow_horizontal = 2
+grow_vertical = 2
+text = "new game"
+
+[connection signal="pressed" from="StartButton" to="." method="_on_start_button_pressed"]

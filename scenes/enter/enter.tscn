@@ -1,0 +1,31 @@
+[gd_scene format=3 uid="uid://xqqgtajq51vn"]
+
+[ext_resource type="PackedScene" uid="uid://base00000001" path="res://scenes/base.tscn" id="1_base"]
+[ext_resource type="Script" uid="uid://bpppcuyon0v1q" path="res://scenes/enter/enter.gd" id="2_enter"]
+
+[sub_resource type="SystemFont" id="SystemFont_erty7"]
+font_names = PackedStringArray("Consolas", "Courier New", "Lucida Console")
+subpixel_positioning = 0
+
+[node name="Control" unique_id=2145261037 instance=ExtResource("1_base")]
+layout_mode = 3
+anchors_preset = 15
+script = ExtResource("2_enter")
+
+[node name="Label" type="Label" parent="." index="0" unique_id=1142380149]
+layout_mode = 1
+anchors_preset = -1
+anchor_left = 0.5
+anchor_top = 0.75
+anchor_right = 0.5
+anchor_bottom = 0.75
+offset_left = -419.0
+offset_top = -27.0
+offset_right = 419.0
+offset_bottom = 27.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_fonts/font = SubResource("SystemFont_erty7")
+theme_override_font_sizes/font_size = 40
+text = "~ press any key to start the simulation ~"
+horizontal_alignment = 1

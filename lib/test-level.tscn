@@ -1,0 +1,124 @@
+[gd_scene format=3 uid="uid://4wf2mfq4csx0"]
+
+[ext_resource type="PackedScene" uid="uid://base00000001" path="res://scenes/base.tscn" id="1_base"]
+[ext_resource type="Script" uid="uid://tl7cmbmeslix" path="res://lib/test-level.gd" id="2_testlevel"]
+[ext_resource type="Texture2D" uid="uid://xccja5eego3y" path="res://assets/bg_wasteland.png" id="3_csghw"]
+[ext_resource type="Script" uid="uid://ccyius8y2qbjg" path="res://lib/ground_tile.gd" id="3_groundtile"]
+[ext_resource type="Script" uid="uid://c8txsxesgpmg2" path="res://lib/player.gd" id="3_player"]
+[ext_resource type="Script" uid="uid://bk4btln0c7sbs" path="res://lib/hud.gd" id="5_hud"]
+[ext_resource type="Script" uid="uid://c6cgctvgje38y" path="res://lib/KAsR-03.gd" id="6_csghw"]
+[ext_resource type="Script" uid="uid://blohsnw2wnj5q" path="res://lib/trail.gd" id="6_trail"]
+[ext_resource type="Script" uid="uid://dnchdbirnuekq" path="res://lib/KAsR-04.gd" id="7_kasr04"]
+[ext_resource type="Script" uid="uid://cppcvs8pcwrt0" path="res://lib/Christ.gd" id="9_eldoa"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_ground"]
+size = Vector2(2048, 64)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_ground2"]
+size = Vector2(2048, 64)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_player"]
+size = Vector2(32, 64)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_enemy"]
+size = Vector2(48, 64)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_enemy2"]
+size = Vector2(56, 72)
+
+[node name="TestLevel" unique_id=1881536272 instance=ExtResource("1_base")]
+layout_mode = 3
+anchors_preset = 15
+script = ExtResource("2_testlevel")
+
+[node name="Background" type="Sprite2D" parent="." index="0" unique_id=1012367633]
+z_index = -10
+texture = ExtResource("3_csghw")
+
+[node name="InfiniteGround" type="Node2D" parent="." index="1" unique_id=780544317]
+
+[node name="TileA" type="StaticBody2D" parent="InfiniteGround" index="0" unique_id=613870571]
+position = Vector2(0, 300)
+collision_layer = 8
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="InfiniteGround/TileA" index="0" unique_id=2030124111]
+shape = SubResource("RectangleShape2D_ground")
+
+[node name="Visual" type="Node2D" parent="InfiniteGround/TileA" index="1" unique_id=397526103]
+script = ExtResource("3_groundtile")
+
+[node name="TileB" type="StaticBody2D" parent="InfiniteGround" index="1" unique_id=1338089625]
+position = Vector2(2048, 300)
+collision_layer = 8
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="InfiniteGround/TileB" index="0" unique_id=1598138539]
+shape = SubResource("RectangleShape2D_ground2")
+
+[node name="Visual" type="Node2D" parent="InfiniteGround/TileB" index="1" unique_id=354309612]
+script = ExtResource("3_groundtile")
+
+[node name="Judas" type="CharacterBody2D" parent="." index="2" unique_id=1471705669]
+position = Vector2(0, 236)
+collision_mask = 10
+floor_snap_length = 6.0
+script = ExtResource("3_player")
+config_path = "res://data/entities/player-controled-roles/Judas.json"
+weapon_id = "lance"
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Judas" index="0" unique_id=1195874621]
+shape = SubResource("RectangleShape2D_player")
+
+[node name="Polygon2D" type="Polygon2D" parent="Judas" index="1" unique_id=1251614663]
+color = Color(0.267, 0.533, 1, 1)
+polygon = PackedVector2Array(-16, -32, 16, -32, 16, 32, -16, 32)
+
+[node name="Trail" type="Node2D" parent="Judas" index="2" unique_id=-1994967295]
+script = ExtResource("6_trail")
+
+[node name="Enemy" type="CharacterBody2D" parent="." index="3" unique_id=2100000001]
+position = Vector2(300, 236)
+collision_layer = 2
+collision_mask = 11
+script = ExtResource("6_csghw")
+config_path = "res://data/entities/enemies/KAsR-03.json"
+target_path = NodePath("../Judas")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Enemy" index="0" unique_id=2100000002]
+shape = SubResource("RectangleShape2D_enemy")
+
+[node name="Polygon2D" type="Polygon2D" parent="Enemy" index="1" unique_id=2100000003]
+color = Color(0.85, 0.15, 0.15, 1)
+polygon = PackedVector2Array(-24, -32, 24, -32, 24, 32, -24, 32)
+
+[node name="Enemy2" type="CharacterBody2D" parent="." index="4" unique_id=2100000020]
+position = Vector2(-600, 236)
+collision_layer = 2
+collision_mask = 11
+script = ExtResource("7_kasr04")
+config_path = "res://data/entities/enemies/KAsR-04.json"
+target_path = NodePath("../Judas")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Enemy2" index="0" unique_id=2100000021]
+shape = SubResource("RectangleShape2D_enemy2")
+
+[node name="Polygon2D" type="Polygon2D" parent="Enemy2" index="1" unique_id=2100000022]
+color = Color(0.7, 0.2, 0.9, 1)
+polygon = PackedVector2Array(-28, -36, 28, -36, 28, 36, -28, 36)
+
+[node name="CharacterBody2D" type="CharacterBody2D" parent="." index="5" unique_id=672529553]
+script = ExtResource("9_eldoa")
+
+[node name="Camera2D" type="Camera2D" parent="." index="6" unique_id=1071022451]
+
+[node name="HUD" type="CanvasLayer" parent="." index="7" unique_id=-2094967295]
+
+[node name="StatsLabel" type="Label" parent="HUD" index="0" unique_id=-2094967294]
+anchors_preset = 2
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 3.0
+offset_top = -471.0
+offset_right = 331.0
+offset_bottom = -3.0
+grow_vertical = 0
+script = ExtResource("5_hud")
