@@ -47,7 +47,7 @@
         },
         "attack": {
             "type": "melee_attack",
-            "deciders": {
+            "states": {
                 "melee": {
                     "type": "melee",
                     "attack_range": 80.0,

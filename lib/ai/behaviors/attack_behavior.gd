@@ -49,7 +49,6 @@ func get_wants_attack(host_position: Vector2) -> bool:
 # ══════════════════════════════════════════════════════════════
 
 func draw_debug(canvas: CanvasItem, host_position: Vector2) -> void:
-	print("melee behavior draw debug enabled")
 	if attack_state != null:
 		attack_state.draw_debug(canvas, host_position)
 
