@@ -1,0 +1,291 @@
+class_name Entity
+extends CharacterBody2D
+
+# MovementMode 已通过 class_name 声明为全局类，无需 preload，直接使用即可。
+
+# ══════════════════════════════════════════════════════════════
+# CONFIGURABLE PSEUDO-CONSTANTS
+# 在子类的 _ready() 中覆盖；运行时视为常量。
+# ══════════════════════════════════════════════════════════════
+
+# ── 状态 ──────────────────────────────────────────────────────
+var MAX_HP: int = 100
+var ALLOW_MOVE: bool = true
+var ALLOW_ATTACK: bool = true
+
+# ── 运动：通用 ────────────────────────────────────────────────
+# 空中水平加速度系数（0.0 = 完全无法调向，1.0 = 与地面相同）。
+# 独立于运动模式，对所有模式统一生效。
+var AIR_CONTROL: float = 0.0
+
+# 重力缩放倍率（相对项目默认重力）。0 = 不受重力（飞行单位）。
+var GRAVITY_SCALE: float = 1.0
+
+# ── 运动：跳跃（仅 ALLOW_JUMP = true 时有效）─────────────────
+var ALLOW_JUMP: bool = false
+var JUMP_FORCE: float = -500.0
+# 起跳瞬间水平速度乘数（0~1）。1.0 = 不削减，0.8 = 起跳时水平速度变为 80%。
+var JUMP_HORIZONTAL_DAMPING: float = 0.8
+
+# ── 运动：默认模式 ────────────────────────────────────────────
+# 无外部切换指令时应回退的运动模式名。
+# 由 _apply_config 从 JSON 的 movement.default_mode 写入。
+var DEFAULT_MODE: String = ""
+
+# ══════════════════════════════════════════════════════════════
+# AUTO-CALCULATED PSEUDO-CONSTANTS
+# 由 _apply_movement_mode() 推导，切换模式时自动刷新。勿直接赋值。
+# ══════════════════════════════════════════════════════════════
+
+# 当前模式的平衡速度（从 MovementMode.speed 复制，供外部读取）
+var _current_speed: float = 300.0
+
+# 水平驱动加速度（px/s²）= speed / tau_accel
+var _HORIZONTAL_ACCELERATION: float = 0.0
+
+# 加速阶段阻尼系数 = 1 / tau_accel（按键方向与速度方向一致时使用）
+var _DRAG_ACCEL: float = 0.0
+
+# 制动阶段阻尼系数 = 1 / tau_brake（无输入或反向输入时使用）
+var _DRAG_BRAKE: float = 0.0
+
+# ══════════════════════════════════════════════════════════════
+# MOVEMENT MODE REGISTRY
+# ══════════════════════════════════════════════════════════════
+
+# 运动模式注册表：{ mode_name: MovementMode }
+var _movement_modes: Dictionary = {}
+
+# 当前激活的模式名（空字符串表示未初始化）
+var _current_mode_name: String = ""
+
+# ══════════════════════════════════════════════════════════════
+# MEMBER VARIABLES（运行时状态）
+# ══════════════════════════════════════════════════════════════
+
+# ── 状态 ──────────────────────────────────────────────────────
+var hp: int = 0 # _ready() 中初始化为 MAX_HP
+var is_alive: bool = true
+var facing_right: bool = true
+
+# ── 运动 ──────────────────────────────────────────────────────
+## 当前帧水平输入方向（-1 / 0 / +1），由子类的 _physics_process 写入，
+## 供 do_horizontal_move() 读取。
+var dir: float = 0.0
+var takeoff_vel_x: float = 0.0 # 起跳瞬间记录的水平速度
+## 本帧是否执行了跳跃。由 do_jump() 置 true，_physics_process 末尾重置。
+## 用于在跳跃当帧让 do_horizontal_move 走空中分支，
+## 因为 is_on_floor() 在 move_and_slide() 执行前不会刷新。
+var _jumped_this_frame: bool = false
+
+## 本帧净加速度（px/s²）。每帧由 Entity._physics_process 重置为零，
+## 各 do_...() 方法向其写入各自负责的分量，最终统一积分到 velocity。
+var acceleration: Vector2 = Vector2.ZERO
+
+# ── 战斗 ──────────────────────────────────────────────────────
+var attack: int = 10
+var defense: int = 5
+
+# ── 重力（从项目设置读取，子类可覆盖）────────────────────────
+var _gravity: float = ProjectSettings.get_setting("physics/2d/default_gravity")
+
+# ══════════════════════════════════════════════════════════════
+# LIFECYCLE
+# ══════════════════════════════════════════════════════════════
+
+func _ready() -> void:
+	hp = MAX_HP
+
+# ══════════════════════════════════════════════════════════════
+# PHYSICS LOOP
+# 子类的 _physics_process 应在处理输入、调用 do_...() 后，
+# 调用 super._physics_process(delta) 执行积分与 move_and_slide。
+# ══════════════════════════════════════════════════════════════
+
+func _physics_process(delta: float) -> void:
+	# 统一积分：将本帧各 do_...() 写入的加速度分量合并到 velocity
+	velocity += acceleration * delta
+	move_and_slide()
+	# 每帧结束后重置，供下一帧各 do_...() 重新写入
+	acceleration = Vector2.ZERO
+	_jumped_this_frame = false
+
+# ══════════════════════════════════════════════════════════════
+# ACTION API
+# 以下方法在基类中均为空实现（相当于虚方法）。
+# 子类按需 override，不需要的方法不必 override。
+# ══════════════════════════════════════════════════════════════
+
+## 将重力写入 acceleration.y。
+## 子类 _physics_process 中调用，然后 super._physics_process 完成积分。
+func do_gravity(_delta: float) -> void:
+	if not is_on_floor():
+		acceleration.y += _gravity * GRAVITY_SCALE
+
+## 处理跳跃：直接修改 velocity.y（瞬时冲量，不经过 acceleration）。
+## wants_jump 由子类根据输入或 AI 决策传入。
+## 满足条件时记录 takeoff_vel_x、施加 JUMP_FORCE、置 _jumped_this_frame。
+func do_jump(wants_jump: bool = false) -> void:
+	if ALLOW_JUMP and wants_jump and is_on_floor():
+		takeoff_vel_x = velocity.x * JUMP_HORIZONTAL_DAMPING
+		velocity.x = takeoff_vel_x
+		velocity.y = JUMP_FORCE
+		_jumped_this_frame = true
+
+## 处理水平移动：读取 dir，写入 acceleration.x，并应用阻尼与速度钳制。
+## 阻尼直接修改 velocity.x（比例衰减，不适合纳入 acceleration）。
+## 子类可 override 以注入额外逻辑（如体力系统），但需在末尾调用 super.do_horizontal_move(delta)。
+func do_horizontal_move(delta: float) -> void:
+	var on_ground := is_on_floor() and not _jumped_this_frame
+	var mode := get_movement_mode_resource(_current_mode_name)
+
+	if on_ground:
+		if mode != null and mode.is_instant:
+			# 瞬时模式：直接设置速度到目标值，无加速过程
+			velocity.x = dir * _current_speed
+		else:
+			acceleration.x += dir * _HORIZONTAL_ACCELERATION
+
+			var is_braking: bool = dir == 0.0 or sign(dir) != sign(velocity.x)
+			var drag := _DRAG_BRAKE if is_braking else _DRAG_ACCEL
+			# 钳制 drag * delta 到 [0, 1)，防止 tau < delta 时欧拉积分发散导致速度反向
+			velocity.x -= velocity.x * minf(drag * delta, 0.99)
+
+			velocity.x = clamp(velocity.x, -_current_speed, _current_speed)
+	else:
+		# 空中：AIR_CONTROL 缩减加速度，无阻尼
+		acceleration.x += dir * _HORIZONTAL_ACCELERATION * AIR_CONTROL
+
+		if takeoff_vel_x >= 0.0:
+			velocity.x = clamp(velocity.x, -_current_speed, max(takeoff_vel_x, 0.0))
+		else:
+			velocity.x = clamp(velocity.x, min(takeoff_vel_x, 0.0), _current_speed)
+
+## 处理攻击行为。无物理副作用。
+func do_attack() -> void:
+	pass
+
+## 受击接口。由武器的 on_hit() 调用。
+## amount：原始伤害值（防御减免留待后续实现）。
+## source_weapon：来源武器节点，供未来特殊效果使用（如燃烧、减速等）。
+func take_damage(amount: int, _source_weapon: Weapon = null) -> void:
+	hp = max(hp - amount, 0)
+	if hp == 0:
+		is_alive = false
+	hit_received.emit(_source_weapon)
+
+## 受击信号。take_damage() 每次调用时发出，无论是否造成伤害。
+## source_weapon：来源武器节点（可为 null）。
+signal hit_received(source_weapon: Node)
+
+# ══════════════════════════════════════════════════════════════
+# DEBUG HUD
+# ══════════════════════════════════════════════════════════════
+
+## 返回供 HUD 显示的调试信息字符串。
+## 子类可 override 以追加专属字段，需在开头调用 super.get_hud_stats()。
+## label_name：显示在标题行的名称，默认使用节点名。
+func get_hud_stats(label_name: String = "") -> String:
+	var name_str: String = label_name if label_name != "" else name
+	return (
+		"[ %s ]\n" % name_str
+		+"  HP:      %d / %d\n" % [hp, MAX_HP]
+		+"  ATK:     %d\n" % attack
+		+"  DEF:     %d\n" % defense
+		+"  spd-x:   %.0f\n" % velocity.x
+		+"  spd-y:   %.0f" % velocity.y
+	)
+
+# ══════════════════════════════════════════════════════════════
+# MOVEMENT MODE API
+# ══════════════════════════════════════════════════════════════
+
+## 注册一个运动模式。name 为模式标识符（如 "walk"、"sprint"）。
+## 可重复调用以覆盖已有模式（用于运行时动态修改参数）。
+func register_movement_mode(mode_name: String, mode: MovementMode) -> void:
+	_movement_modes[mode_name] = mode
+	# 若当前正在使用该模式，立即刷新 auto-calculated 参数
+	if _current_mode_name == mode_name:
+		_apply_movement_mode(mode)
+
+## 切换到已注册的运动模式。模式不存在时打印警告并保持当前模式。
+func set_movement_mode(mode_name: String) -> void:
+	if not _movement_modes.has(mode_name):
+		push_warning("Entity: movement mode '%s' is not registered." % mode_name)
+		return
+	if _current_mode_name == mode_name:
+		return # 已是当前模式，无需刷新
+	_current_mode_name = mode_name
+	_apply_movement_mode(_movement_modes[mode_name])
+
+## 返回当前模式名。
+func get_movement_mode() -> String:
+	return _current_mode_name
+
+## 返回已注册的 MovementMode Resource（用于外部动态修改参数后调用 register 刷新）。
+func get_movement_mode_resource(mode_name: String) -> MovementMode:
+	return _movement_modes.get(mode_name, null)
+
+# ── 内部：将 MovementMode 推导为 auto-calculated 常量 ─────────
+func _apply_movement_mode(mode: MovementMode) -> void:
+	_current_speed = mode.speed
+	if mode.is_instant:
+		# 瞬时模式：tau = 0，do_horizontal_move 直接设置速度，不使用加速度积分。
+		# 将加速/阻尼系数置零，防止除以零并确保积分项无副作用。
+		_DRAG_ACCEL = 0.0
+		_DRAG_BRAKE = 0.0
+		_HORIZONTAL_ACCELERATION = 0.0
+	else:
+		_DRAG_ACCEL = 1.0 / mode.tau_accel
+		_DRAG_BRAKE = 1.0 / mode.tau_brake
+		_HORIZONTAL_ACCELERATION = mode.speed * _DRAG_ACCEL
+
+# ══════════════════════════════════════════════════════════════
+# CONFIG APPLICATION（由 EntityFactory 调用）
+# ══════════════════════════════════════════════════════════════
+
+## 从解析好的 JSON Dictionary 批量设置所有配置参数。
+## EntityFactory.create() 在实例化后立即调用此方法。
+## 子类可 override 此方法以处理额外的子类专属字段，
+## 但必须在开头调用 super._apply_config(data)。
+func _apply_config(data: Dictionary) -> void:
+	# ── state ──────────────────────────────────────────────────
+	var state: Dictionary = data.get("state", {})
+	if state.has("max_hp"): MAX_HP = int(state["max_hp"])
+
+	# ── abilities ───────────────────────────────────────────────
+	var abilities: Dictionary = data.get("abilities", {})
+	if abilities.has("allow_move"): ALLOW_MOVE = bool(abilities["allow_move"])
+	if abilities.has("allow_attack"): ALLOW_ATTACK = bool(abilities["allow_attack"])
+
+	# ── combat ─────────────────────────────────────────────────
+	var combat: Dictionary = data.get("combat", {})
+	if combat.has("attack"): attack = int(combat["attack"])
+	if combat.has("defense"): defense = int(combat["defense"])
+
+	# ── movement ───────────────────────────────────────────────
+	var mov: Dictionary = data.get("movement", {})
+	if mov.has("air_control"): AIR_CONTROL = float(mov["air_control"])
+	if mov.has("gravity_scale"): GRAVITY_SCALE = float(mov["gravity_scale"])
+	if mov.has("allow_jump"): ALLOW_JUMP = bool(mov["allow_jump"])
+	if mov.has("jump_force"): JUMP_FORCE = float(mov["jump_force"])
+	if mov.has("jump_horizontal_damping"): JUMP_HORIZONTAL_DAMPING = float(mov["jump_horizontal_damping"])
+
+	# ── movement modes ─────────────────────────────────────────
+	var modes: Dictionary = mov.get("modes", {})
+	for mode_name in modes:
+		var m: Dictionary = modes[mode_name]
+		var mm := MovementMode.new(
+			float(m.get("speed", 300.0)),
+			float(m.get("tau_accel", 0.20)),
+			float(m.get("tau_brake", 0.12))
+		)
+		register_movement_mode(mode_name, mm)
+
+	var default_mode: String = mov.get("default_mode", "")
+	if default_mode != "":
+		DEFAULT_MODE = default_mode
+		set_movement_mode(default_mode)
+
+	# ── 初始化运行时状态 ───────────────────────────────────────
+	hp = MAX_HP
