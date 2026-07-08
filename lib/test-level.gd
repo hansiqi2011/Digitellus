@@ -5,18 +5,18 @@ const TILE_WIDTH := 2048.0
 # 摄像机相对玩家的 Y 轴偏移，负值表示在玩家头顶上方
 const CAM_OFFSET_Y := -100.0
 
-@onready var player:     CharacterBody2D = $Judas
-@onready var camera:     Camera2D        = $Camera2D
-@onready var tile_a:     StaticBody2D    = $InfiniteGround/TileA
-@onready var tile_b:     StaticBody2D    = $InfiniteGround/TileB
-@onready var hud:        Label           = $HUD/StatsLabel
-@onready var background: Sprite2D        = $Background
+@onready var player: CharacterBody2D = $Judas
+@onready var camera: Camera2D = $Camera2D
+@onready var tile_a: StaticBody2D = $InfiniteGround/TileA
+@onready var tile_b: StaticBody2D = $InfiniteGround/TileB
+@onready var hud: Label = $HUD/StatsLabel
+@onready var background: Sprite2D = $Background
 
 func _ready() -> void:
 	# 注册需要显示在 HUD 上的 Entity，顺序即显示顺序
-	hud.register_entity($Judas,  "Judas")
-	hud.register_entity($Enemy,  "KAsR-03")
-	hud.register_entity($Enemy2, "KAsR-04")
+	hud.register_entity($Judas, "Judas")
+	hud.register_entity($'KAsR-03', "KAsR-03")
+	hud.register_entity($'KAsR-04', "KAsR-04")
 
 func _process(_delta: float) -> void:
 	# 摄像机水平跟随玩家，Y 轴锁定为玩家头顶固定偏移（不随跳跃抖动）
