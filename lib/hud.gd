@@ -7,6 +7,8 @@ extends Label
 # 已注册的 Entity 列表，元素为 [entity, label_name] 对
 var _entries: Array = []
 
+@onready var player = get_node("../../Judas")
+
 # ══════════════════════════════════════════════════════════════
 # PUBLIC API
 # ══════════════════════════════════════════════════════════════
@@ -27,10 +29,11 @@ func _process(delta: float) -> void:
 
 	for entry in _entries:
 		var entity: Entity = entry[0]
-		var label: String  = entry[1]
+		var label: String = entry[1]
 		if entity == null:
 			continue
 		lines.append("")
 		lines.append(entity.get_hud_stats(label))
 
+	# lines.append("weapon locked entities [%s]" % ", ".join(player._weapon._hit_area.get_overlapping_bodies()))
 	text = "\n".join(lines)

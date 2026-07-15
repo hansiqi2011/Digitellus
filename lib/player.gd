@@ -4,9 +4,10 @@ extends Entity
 const EntityFactory := preload("res://lib/EntityFactory.gd")
 const WeaponFactory := preload("res://lib/WeaponFactory.gd")
 
+@export_category("Configuration")
 # 在 Inspector 中指定 JSON 配置路径。
 # 留空时使用下方 DEFAULT_CONFIG_PATH 作为回退。
-@export_file("*.json") var config_path: String = ""
+#@export_file("*.json") var config_path: String = ""
 const DEFAULT_CONFIG_PATH := "res://data/entities/player-controled-roles/Judas.json"
 
 ## 武器 id，在 Inspector 中指定（如 "sword"、"lance"）。
@@ -209,3 +210,7 @@ func get_hud_stats(label_name: String = "") -> String:
 		+"\n  acl-y:   %.0f" % history_accel.y
 		+"\n  weapon:  %s" % weapon_str
 	)
+
+func take_damage(amount: int, _source_weapon: Weapon = null) -> void:
+	print("[Judas] suffer damage of %d" % amount)
+	super.take_damage(amount, _source_weapon)

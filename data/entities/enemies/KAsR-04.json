@@ -38,8 +38,6 @@
     "ai": {
         "movement": {
             "type": "guard_chase",
-            "disengage_range": 500.0,
-            "disengage_delay": 2.0,
             "states": {
                 "guard": {
                     "type": "guard",
@@ -49,10 +47,30 @@
                     "type": "chase"
                 },
                 "return": {
-                    "type": "return",
+                    "type": "return"
+                }
+            },
+            "transitions": [
+                {
+                    "type": "hit",
+                    "from": "guard",
+                    "to": "chase"
+                },
+                {
+                    "type": "distance",
+                    "from": "chase",
+                    "to": "return",
+                    "threshold": 500.0,
+                    "comparator": "greater",
+                    "hold_duration": 2.0
+                },
+                {
+                    "type": "arrived",
+                    "from": "return",
+                    "to": "guard",
                     "arrival_threshold": 8.0
                 }
-            }
+            ]
         },
         "attack": {
             "type": "melee_attack",

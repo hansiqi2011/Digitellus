@@ -48,9 +48,9 @@ var _swing_velocity: Vector2 = Vector2.ZERO
 # Debug Draw 颜色
 # ══════════════════════════════════════════════════════════════
 
-const _COLOR_RANGE:         Color = Color(1.0, 0.85, 0.2, 0.25)  # 黄色半透明：攻击范围（待机）
-const _COLOR_RANGE_ACTIVE:  Color = Color(1.0, 0.85, 0.2, 0.75)  # 黄色高不透明：攻击范围（攻击中）
-const _COLOR_RANGE_RIM:     Color = Color(1.0, 0.85, 0.2, 0.9)   # 黄色实线：攻击范围边框
+const _COLOR_RANGE: Color = Color(1.0, 0.85, 0.2, 0.25) # 黄色半透明：攻击范围（待机）
+const _COLOR_RANGE_ACTIVE: Color = Color(1.0, 0.85, 0.2, 0.75) # 黄色高不透明：攻击范围（攻击中）
+const _COLOR_RANGE_RIM: Color = Color(1.0, 0.85, 0.2, 0.9) # 黄色实线：攻击范围边框
 
 # ══════════════════════════════════════════════════════════════
 # LIFECYCLE
@@ -62,6 +62,11 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	if _cooldown_timer > 0.0:
 		_cooldown_timer -= delta
+	if (get_parent().facing_right):
+		_hit_area.position = Vector2(attack_range / 2.0, 0.0)
+	else:
+		_hit_area.position = Vector2(-attack_range / 2.0, 0.0)
+		
 
 # ══════════════════════════════════════════════════════════════
 # HitArea 初始化
@@ -72,7 +77,9 @@ func _setup_hit_area() -> void:
 	_hit_area.name = "HitArea"
 	# 不作为被检测目标，只主动检测 layer 2（enemy）
 	_hit_area.collision_layer = 0
-	_hit_area.collision_mask  = 2  # layer 2 = enemy
+	_hit_area.collision_mask = 2 # layer 2 = enemy
+	# 平时关闭监测，仅在 swing() 期间短暂开启，避免 get_overlapping_bodies() 时序问题
+	_hit_area.monitoring = false
 
 	var shape := CircleShape2D.new()
 	shape.radius = attack_range / 2.0
@@ -82,8 +89,14 @@ func _setup_hit_area() -> void:
 	_hit_area.add_child(col)
 	add_child(_hit_area)
 
+	# 连接 body_entered 信号：物理步更新后由 Godot 主动回调，命中判定准确
+	_hit_area.body_entered.connect(_on_hit_area_body_entered)
+
 	# 默认朝右
-	_hit_area.position = Vector2(attack_range / 2.0, 0.0)
+	if (get_parent().facing_right):
+		_hit_area.position = Vector2(attack_range / 2.0, 0.0)
+	else:
+		_hit_area.position = Vector2(-attack_range / 2.0, 0.0)
 
 # ══════════════════════════════════════════════════════════════
 # PUBLIC API
@@ -105,19 +118,27 @@ func swing(facing_right: bool, host_velocity: Vector2 = Vector2.ZERO) -> void:
 	var offset_x := attack_range / 2.0 if facing_right else -attack_range / 2.0
 	_hit_area.position = Vector2(offset_x, 0.0)
 
-	# 查询 HitArea 内的重叠实体并触发 on_hit
-	var overlapping := _hit_area.get_overlapping_bodies()
-	for body in overlapping:
-		if body is Entity:
-			on_hit(body as Entity)
+	# 开启监测：body_entered 将在下一物理步 Area2D 更新重叠列表后触发
+	_hit_area.monitoring = true
+	# 延迟一个物理帧后关闭，确保 body_entered 信号已在物理步中被派发
+	get_tree().create_timer(get_physics_process_delta_time()).timeout.connect(
+		func(): _hit_area.monitoring = false
+	)
 
 	_cooldown_timer = attack_cooldown
 
+## HitArea body_entered 信号回调：物理步后由 Godot 主动调用，命中判定准确。
+func _on_hit_area_body_entered(body: Node2D) -> void:
+	if body is Entity:
+		var dealt := on_hit(body as Entity)
+		print("[%s] hit [%s] for %d damage" % [get_parent().name, body.name, dealt])
+
 ## 命中回调。子类 override 以实现特殊效果。
+## 返回实际造成的伤害值，供调用方（如 _on_hit_area_body_entered）记录日志。
 ## 基类默认对目标造成 damage 伤害。
-func on_hit(target: Entity) -> void:
-	print(damage)
+func on_hit(target: Entity) -> int:
 	target.take_damage(damage, self)
+	return damage
 
 # ══════════════════════════════════════════════════════════════
 # DEBUG DRAW
@@ -128,7 +149,7 @@ func on_hit(target: Entity) -> void:
 ## 由宿主（Player）的 _draw() 中调用，传入 self 和当前朝向。
 func draw_debug(canvas: CanvasItem, facing_right: bool) -> void:
 	var offset_x := attack_range / 2.0 if facing_right else -attack_range / 2.0
-	var center   := Vector2(offset_x, 0.0)
+	var center := Vector2(offset_x, 0.0)
 	# t: 冷却进度 0.0（刚攻击）→ 1.0（冷却结束），线性插值 alpha
 	var t := 1.0 - clampf(_cooldown_timer / attack_cooldown, 0.0, 1.0)
 	var alpha := lerpf(_COLOR_RANGE_ACTIVE.a, _COLOR_RANGE.a, t)
@@ -143,12 +164,12 @@ func draw_debug(canvas: CanvasItem, facing_right: bool) -> void:
 ## 从 JSON Dictionary 批量设置属性。
 ## 子类 override 时需在开头调用 super._apply_config(data)。
 func _apply_config(data: Dictionary) -> void:
-	if data.has("name"):      weapon_name = str(data["name"])
-	if data.has("damage"):    damage      = int(data["damage"])
-	if data.has("range"):     attack_range    = float(data["range"])
-	if data.has("cooldown"):  attack_cooldown = float(data["cooldown"])
-	if data.has("weight"):    weight      = str(data["weight"])
-	if data.has("edge_type"): edge_type   = str(data["edge_type"])
+	if data.has("name"): weapon_name = str(data["name"])
+	if data.has("damage"): damage = int(data["damage"])
+	if data.has("range"): attack_range = float(data["range"])
+	if data.has("cooldown"): attack_cooldown = float(data["cooldown"])
+	if data.has("weight"): weight = str(data["weight"])
+	if data.has("edge_type"): edge_type = str(data["edge_type"])
 
 ## 返回冷却剩余时间（s），供 HUD 读取。
 ## 返回冷却剩余时间（s），供 HUD 读取。

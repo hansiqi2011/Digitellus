@@ -33,8 +33,6 @@
     "ai": {
         "movement": {
             "type": "patrol_chase",
-            "trigger_range": 200.0,
-            "disengage_range": 500.0,
             "states": {
                 "patrol": {
                     "type": "patrol",
@@ -43,7 +41,23 @@
                 "chase": {
                     "type": "chase"
                 }
-            }
+            },
+            "transitions": [
+                {
+                    "type": "distance",
+                    "from": "patrol",
+                    "to": "chase",
+                    "threshold": 200.0,
+                    "comparator": "less"
+                },
+                {
+                    "type": "distance",
+                    "from": "chase",
+                    "to": "patrol",
+                    "threshold": 500.0,
+                    "comparator": "greater"
+                }
+            ]
         },
         "attack": {
             "type": "melee_attack",

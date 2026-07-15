@@ -7,7 +7,7 @@ extends Entity
 ## 具体敌人型号（KAsR-03、KAsR-04 等）继承此类，
 ## 差异完全由各自的 JSON 配置体现，无需覆写任何方法。
 
-const EntityFactory   := preload("res://lib/EntityFactory.gd")
+const EntityFactory := preload("res://lib/EntityFactory.gd")
 const AIEntityFactory := preload("res://lib/AIEntityFactory.gd")
 
 # ══════════════════════════════════════════════════════════════
@@ -16,7 +16,7 @@ const AIEntityFactory := preload("res://lib/AIEntityFactory.gd")
 
 ## JSON 配置文件路径，必须在 Inspector 中显式指定。
 ## 留空时打印警告并跳过配置（使用 Entity 默认值）。
-@export_file("*.json") var config_path: String = ""
+#@export_file("*.json") var config_path: String = ""
 
 ## 追击目标节点，在 Inspector 中指定。
 @export var target_path: NodePath = NodePath("")
@@ -32,14 +32,14 @@ var ai_mode: String = ""
 # ══════════════════════════════════════════════════════════════
 
 @export var show_movement_debug: bool = true
-@export var show_attack_debug:   bool = true
+@export var show_attack_debug: bool = true
 
 # ══════════════════════════════════════════════════════════════
 # 行为包引用（由 _ready() 中按名称获取）
 # ══════════════════════════════════════════════════════════════
 
 var _movement_behavior: MovementBehaviorBase
-var _attack_behavior:   AttackBehavior
+var _attack_behavior: AttackBehavior
 
 # ══════════════════════════════════════════════════════════════
 # LIFECYCLE
@@ -60,7 +60,7 @@ func _ready() -> void:
 
 	# 行为包由 AIEntityFactory.build_ai() 通过 add_child 挂载，此时可按名查找
 	_movement_behavior = get_node_or_null("MovementBehavior") as MovementBehaviorBase
-	_attack_behavior   = get_node_or_null("AttackBehavior")   as AttackBehavior
+	_attack_behavior = get_node_or_null("AttackBehavior") as AttackBehavior
 
 	# 解析追击目标
 	var target_node: Node2D = null
@@ -110,8 +110,8 @@ func do_attack() -> void:
 func _physics_process(delta: float) -> void:
 	if _movement_behavior != null:
 		dir = _movement_behavior.get_dir(global_position)
-	var wants_jump   := _movement_behavior.get_wants_jump(global_position) if _movement_behavior != null else false
-	var wants_attack := _attack_behavior.get_wants_attack(global_position) if _attack_behavior   != null else false
+	var wants_jump := _movement_behavior.get_wants_jump(global_position) if _movement_behavior != null else false
+	var wants_attack := _attack_behavior.get_wants_attack(global_position) if _attack_behavior != null else false
 
 	do_gravity(delta)
 	do_jump(wants_jump)
@@ -142,6 +142,6 @@ func get_hud_stats(label_name: String = "") -> String:
 		if _attack_behavior != null else "N/A"
 	return (
 		super.get_hud_stats(label_name)
-		+ "\n  AI:      %s" % ai_mode
-		+ "\n  ATK-CD:  %s" % cooldown_str
+		+"\n  AI:      %s" % ai_mode
+		+"\n  ATK-CD:  %s" % cooldown_str
 	)

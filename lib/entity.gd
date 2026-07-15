@@ -3,6 +3,9 @@ extends CharacterBody2D
 
 # MovementMode 已通过 class_name 声明为全局类，无需 preload，直接使用即可。
 
+@export_category("Configuration")
+@export_file(".json") var config_path: String = ""
+
 # ══════════════════════════════════════════════════════════════
 # CONFIGURABLE PSEUDO-CONSTANTS
 # 在子类的 _ready() 中覆盖；运行时视为常量。
@@ -85,6 +88,8 @@ var acceleration: Vector2 = Vector2.ZERO
 # ── 战斗 ──────────────────────────────────────────────────────
 var attack: int = 10
 var defense: int = 5
+var attack_range: float = 800.0
+var _hit_area: Area2D
 
 # ── 重力（从项目设置读取，子类可覆盖）────────────────────────
 var _gravity: float = ProjectSettings.get_setting("physics/2d/default_gravity")
@@ -93,8 +98,27 @@ var _gravity: float = ProjectSettings.get_setting("physics/2d/default_gravity")
 # LIFECYCLE
 # ══════════════════════════════════════════════════════════════
 
+func _setup_hit_area() -> void:
+	_hit_area = Area2D.new()
+	_hit_area.name = "HitArea"
+	# 不作为被检测目标，只主动检测 layer 2（enemy）
+	_hit_area.collision_layer = 0
+	_hit_area.collision_mask = 2 # layer 2 = enemy
+
+	var shape := CircleShape2D.new()
+	shape.radius = attack_range / 2.0
+
+	var col := CollisionShape2D.new()
+	col.shape = shape
+	_hit_area.add_child(col)
+	add_child(_hit_area)
+
+	# 默认朝右
+	_hit_area.position = Vector2(attack_range / 2.0, 0.0)
+
 func _ready() -> void:
 	hp = MAX_HP
+	_setup_hit_area()
 
 # ══════════════════════════════════════════════════════════════
 # PHYSICS LOOP

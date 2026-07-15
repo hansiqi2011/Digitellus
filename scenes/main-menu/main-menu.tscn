@@ -1,18 +1,20 @@
 [gd_scene format=3 uid="uid://ccr0etp0ianv6"]
 
 [ext_resource type="PackedScene" uid="uid://base00000001" path="res://scenes/base.tscn" id="1_base"]
-[ext_resource type="Script" path="res://scenes/main-menu/main-menu.gd" id="2_mainmenu"]
+[ext_resource type="Script" uid="uid://b34h3af57hu2e" path="res://scenes/main-menu/main-menu.gd" id="2_mainmenu"]
 
-[node name="Control" instance=ExtResource("1_base")]
+[node name="Control" unique_id=963124100 instance=ExtResource("1_base")]
+layout_mode = 3
+anchors_preset = 15
 script = ExtResource("2_mainmenu")
 
-[node name="Label" type="Label" parent="." unique_id=1262871296]
+[node name="Label" type="Label" parent="." index="0" unique_id=1262871296]
 layout_mode = 0
 offset_right = 40.0
 offset_bottom = 23.0
 text = "this is main menu scene."
 
-[node name="StartButton" type="Button" parent="." unique_id=2001000001]
+[node name="NewGameButton" type="Button" parent="." index="1" unique_id=2001000001]
 layout_mode = 1
 anchors_preset = 8
 anchor_left = 0.5
@@ -25,6 +27,6 @@ offset_right = 80.0
 offset_bottom = 20.0
 grow_horizontal = 2
 grow_vertical = 2
-text = "new game"
+text = "new simulation"
 
-[connection signal="pressed" from="StartButton" to="." method="_on_start_button_pressed"]
+[connection signal="pressed" from="NewGameButton" to="." method="_on_start_button_pressed"]

@@ -2,88 +2,52 @@ class_name PatrolChaseBehavior
 extends MovementBehaviorBase
 
 ## 巡逻-追击移动行为包（Node，第二层）。
-## 默认状态：巡逻（PatrolState）。
-## 玩家进入 trigger_range 时切换至追击（ChaseState），
-## 超出 disengage_range 时切回巡逻。
-## 状态名："patrol" ↔ "chase"
+##
+## 状态：patrol ↔ chase
+## 转换逻辑完全由注入的 AITransition 列表驱动，此类不含内联条件。
+##
+## 工厂负责注入：
+##   states["patrol"] = PatrolState
+##   states["chase"]  = ChaseState
+##   transitions = [
+##     DistanceTransition(from="patrol", to="chase", threshold=trigger_range, comparator="less"),
+##     DistanceTransition(from="chase",  to="patrol", threshold=disengage_range, comparator="greater"),
+##   ]
 
 # ══════════════════════════════════════════════════════════════
-# 运行时配置（由 AIEntityFactory 写入）
-# ══════════════════════════════════════════════════════════════
-
-## 巡逻决策器，由工厂注入。
-var patrol_state: PatrolState
-
-## 追击决策器，由工厂注入。
-var chase_state: ChaseState
-
-## 触发追击的距离阈值（px）。
-var trigger_range: float = 300.0
-
-## 放弃追击的距离阈值（px）。
-var disengage_range: float = 500.0
-
-# ══════════════════════════════════════════════════════════════
-# 运行时状态
-# ══════════════════════════════════════════════════════════════
-
-var target: Node2D = null
-var _current_mode: String = "patrol"
-var _current_state: AIState
-
-# ══════════════════════════════════════════════════════════════
-# LIFECYCLE
+# 初始化
 # ══════════════════════════════════════════════════════════════
 
 func _ready() -> void:
-	_current_state = patrol_state
+	initial_state = "patrol"
+	super._ready()
 
 # ══════════════════════════════════════════════════════════════
-# 接口实现（override MovementBehaviorBase）
+# setup 副作用
 # ══════════════════════════════════════════════════════════════
 
-func setup(target_node: Node2D, origin_x: float) -> void:
-	target = target_node
-	if patrol_state != null:
-		patrol_state.patrol_origin = origin_x
-	if chase_state != null:
-		chase_state.target = target_node
-
-func get_current_behavior_name() -> String:
-	return _current_mode
-
-func get_dir(host_position: Vector2) -> float:
-	_check_switch(host_position)
-	if _current_state == null:
-		return 0.0
-	return _current_state.get_dir(host_position)
-
-func draw_debug(canvas: CanvasItem, host_position: Vector2) -> void:
-	if patrol_state != null:
-		patrol_state.draw_debug(canvas, host_position)
-	if chase_state != null:
-		chase_state.draw_debug_with_range(canvas, trigger_range)
+func _on_setup(target_node: Node2D, origin_x: float) -> void:
+	# PatrolState 需要 patrol_origin（守卫点 X 坐标）
+	var patrol := states.get("patrol") as PatrolState
+	if patrol != null:
+		patrol.patrol_origin = origin_x
+	# ChaseState 需要目标引用
+	var chase := states.get("chase") as ChaseState
+	if chase != null:
+		chase.target = target_node
 
 # ══════════════════════════════════════════════════════════════
-# 状态机
+# Debug Draw
 # ══════════════════════════════════════════════════════════════
 
-func _check_switch(host_position: Vector2) -> void:
-	if target == null:
-		return
-	var dist: float = host_position.distance_to(target.global_position)
-	if _current_mode == "patrol" and dist < trigger_range:
-		_switch_to("chase")
-	elif _current_mode == "chase" and dist > disengage_range:
-		_switch_to("patrol")
+func _draw_state_debug(canvas: CanvasItem, host_position: Vector2) -> void:
+	# 巡逻范围条（始终显示，方便对照 transition 阈值圆）
+	var patrol := states.get("patrol") as PatrolState
+	if patrol != null:
+		patrol.draw_debug(canvas, host_position)
 
-func _switch_to(mode: String) -> void:
-	if _current_mode == mode:
-		return
-	_current_mode = mode
-	match mode:
-		"patrol":
-			_current_state = patrol_state
-		"chase":
-			_current_state = chase_state
-	mode_changed.emit(mode)
+# ══════════════════════════════════════════════════════════════
+# 工具方法
+# ══════════════════════════════════════════════════════════════
+
+
