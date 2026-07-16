@@ -18,6 +18,10 @@ const CAM_OFFSET_Y := -100.0
 		log_hit_area_events = value
 		Entity.hit_area_log_enabled = value
 
+## 要在 HUD 中显示状态的实体列表，在 Inspector 中设置。
+## 元素为场景内节点路径，顺序即 HUD 显示顺序。
+@export var hud_entities: Array[NodePath] = []
+
 @onready var player: CharacterBody2D = $Judas
 @onready var camera: Camera2D = $Camera2D
 @onready var tile_a: StaticBody2D = $InfiniteGround/TileA
@@ -29,10 +33,11 @@ func _ready() -> void:
 	_apply_debug(show_debug)
 	Entity.hit_area_log_enabled = log_hit_area_events
 
-	# 注册需要显示在 HUD 上的 Entity，顺序即显示顺序
-	hud.register_entity($Judas, "Judas")
-	hud.register_entity($'KAsR-03', "KAsR-03")
-	# hud.register_entity($'KAsR-04', "KAsR-04")
+	# 将 hud_entities 列表中的节点注册到 HUD
+	for node_path in hud_entities:
+		var node := get_node_or_null(node_path)
+		if node is Entity:
+			hud.register_entity(node as Entity)
 
 func _apply_debug(enabled: bool) -> void:
 	# HitArea / CollisionShape2D 的显示由引擎全局 hint 控制

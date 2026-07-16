@@ -142,11 +142,11 @@ func _on_ai_mode_changed(new_mode: String) -> void:
 # DEBUG HUD
 # ══════════════════════════════════════════════════════════════
 
-func get_hud_stats(label_name: String = "") -> String:
-	var cooldown_str := "%.1fs" % _attack_behavior.get_cooldown_remaining() \
-		if _attack_behavior != null else "N/A"
-	return (
-		super.get_hud_stats(label_name)
-		+"\n  AI:      %s" % ai_mode
-		+"\n  ATK-CD:  %s" % cooldown_str
-	)
+func _format_hud_field(field: String) -> String:
+	match field:
+		"ai_mode": return "  AI:      %s" % ai_mode
+		"atk_cd":
+			var cd := "%.1fs" % _attack_behavior.get_cooldown_remaining() \
+				if _attack_behavior != null else "N/A"
+			return "  ATK-CD:  %s" % cd
+	return super._format_hud_field(field)

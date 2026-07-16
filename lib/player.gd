@@ -205,16 +205,16 @@ func _on_hit_area_body_entered(body: Node2D) -> void:
 # DEBUG HUD
 # ══════════════════════════════════════════════════════════════
 
-func get_hud_stats(label_name: String = "") -> String:
-	var weapon_str := "%s (CD: %.1fs)" % [_weapon.weapon_name, _weapon.get_cooldown_remaining()] \
-		if _weapon != null else "none"
-	return (
-		super.get_hud_stats(label_name)
-		+"\n  SP:      %.0f / %.0f" % [stamina, MAX_STAMINA]
-		+"\n  acl-x:   %.0f" % history_accel.x
-		+"\n  acl-y:   %.0f" % history_accel.y
-		+"\n  weapon:  %s" % weapon_str
-	)
+func _format_hud_field(field: String) -> String:
+	match field:
+		"stamina": return "  SP:      %.0f / %.0f" % [stamina, MAX_STAMINA]
+		"acl_x":   return "  acl-x:   %.0f" % history_accel.x
+		"acl_y":   return "  acl-y:   %.0f" % history_accel.y
+		"weapon":
+			var weapon_str := "%s (CD: %.1fs)" % [_weapon.weapon_name, _weapon.get_cooldown_remaining()] \
+				if _weapon != null else "none"
+			return "  weapon:  %s" % weapon_str
+	return super._format_hud_field(field)
 
 func take_damage(amount: int, _source_weapon: Weapon = null) -> void:
 	print("[Judas] suffer damage of %d" % amount)

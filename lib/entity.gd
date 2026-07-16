@@ -284,19 +284,33 @@ signal hit_received(source_weapon: Node)
 # DEBUG HUD
 # ══════════════════════════════════════════════════════════════
 
+## 要在 HUD 中显示的字段列表，顺序即显示顺序。
+## 子类可覆写此变量以添加或精简显示内容。
+## 支持的字段名见 _format_hud_field()。
+@export var hud_stats_fields: Array[String] = ["hp", "atk", "def", "spd_x", "spd_y"]
+
 ## 返回供 HUD 显示的调试信息字符串。
-## 子类可 override 以追加专属字段，需在开头调用 super.get_hud_stats()。
+## 遍历 hud_stats_fields，调用 _format_hud_field() 格式化每一行。
 ## label_name：显示在标题行的名称，默认使用节点名。
 func get_hud_stats(label_name: String = "") -> String:
 	var name_str: String = label_name if label_name != "" else name
-	return (
-		"[ %s ]\n" % name_str
-		+"  HP:      %d / %d\n" % [hp, MAX_HP]
-		+"  ATK:     %d\n" % attack
-		+"  DEF:     %d\n" % defense
-		+"  spd-x:   %.0f\n" % velocity.x
-		+"  spd-y:   %.0f" % velocity.y
-	)
+	var lines: Array[String] = ["[ %s ]" % name_str]
+	for field in hud_stats_fields:
+		var line := _format_hud_field(field)
+		if line != "":
+			lines.append(line)
+	return "\n".join(lines)
+
+## 根据字段名返回格式化的单行 HUD 文本。
+## 子类 override 以处理自己新增的字段，未识别的字段调用 super。
+func _format_hud_field(field: String) -> String:
+	match field:
+		"hp":    return "  HP:      %d / %d" % [hp, MAX_HP]
+		"atk":   return "  ATK:     %d" % attack
+		"def":   return "  DEF:     %d" % defense
+		"spd_x": return "  spd-x:   %.0f" % velocity.x
+		"spd_y": return "  spd-y:   %.0f" % velocity.y
+	return ""
 
 # ══════════════════════════════════════════════════════════════
 # MOVEMENT MODE API
