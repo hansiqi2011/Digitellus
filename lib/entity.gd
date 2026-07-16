@@ -95,6 +95,10 @@ var attack: int = 10
 var defense: int = 5
 var attack_range: float = 40.0
 
+## 全局开关：是否输出 HitArea body_entered/body_exited 事件日志。
+## 由场景脚本（test-level.gd）统一控制。
+static var hit_area_log_enabled: bool = false
+
 ## HitArea 扫描的碰撞层掩码。
 ## 默认 4（layer 3 = hurtbox），即打所有带 hurtbox 的实体。
 ## 子类可在 _ready() 中 super._ready() 之前覆写以缩小目标范围：
@@ -132,8 +136,10 @@ func _setup_hit_area() -> void:
 	# 设置 debug 显示颜色为红色（通过 CollisionShape2D 的 debug_color 属性）
 	col.debug_color = Color(1.0, 0.0, 0.0, 0.35)
 
-	# 连接 body_entered 信号，由虚方法 _on_hit_area_body_entered 处理
+	# 连接 body_entered / body_exited 信号
 	_hit_area.body_entered.connect(_on_hit_area_body_entered)
+	_hit_area.body_entered.connect(_on_hit_area_body_entered_log)
+	_hit_area.body_exited.connect(_on_hit_area_body_exited_log)
 
 	# 初始位置随朝向偏移
 	_update_hit_area_position()
@@ -242,6 +248,16 @@ func do_attack() -> void:
 func _on_hit_area_body_entered(body: Node2D) -> void:
 	if body is Entity:
 		(body as Entity).take_damage(attack, null)
+
+## HitArea 进入事件日志（由场景的 log_hit_area_events 控制是否输出）。
+func _on_hit_area_body_entered_log(body: Node2D) -> void:
+	if Entity.hit_area_log_enabled:
+		print("[HitArea] [%s] body_entered: %s  (monitoring=%s)" % [name, body.name, _hit_area.monitoring])
+
+## HitArea 离开事件日志。
+func _on_hit_area_body_exited_log(body: Node2D) -> void:
+	if Entity.hit_area_log_enabled:
+		print("[HitArea] [%s] body_exited:  %s" % [name, body.name])
 
 ## 受击接口。由武器的 on_hit() 调用。
 ## amount：原始伤害值（防御减免留待后续实现）。

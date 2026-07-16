@@ -12,6 +12,12 @@ const CAM_OFFSET_Y := -100.0
 		if is_inside_tree():
 			_apply_debug(value)
 
+## 开关 HitArea body_entered / body_exited 事件日志。
+@export var log_hit_area_events: bool = false :
+	set(value):
+		log_hit_area_events = value
+		Entity.hit_area_log_enabled = value
+
 @onready var player: CharacterBody2D = $Judas
 @onready var camera: Camera2D = $Camera2D
 @onready var tile_a: StaticBody2D = $InfiniteGround/TileA
@@ -21,6 +27,7 @@ const CAM_OFFSET_Y := -100.0
 
 func _ready() -> void:
 	_apply_debug(show_debug)
+	Entity.hit_area_log_enabled = log_hit_area_events
 
 	# 注册需要显示在 HUD 上的 Entity，顺序即显示顺序
 	hud.register_entity($Judas, "Judas")
