@@ -29,14 +29,6 @@ var _cooldown_timer: float = 0.0
 var _wants_attack: bool = false
 
 # ══════════════════════════════════════════════════════════════
-# Debug Draw 颜色常量
-# ══════════════════════════════════════════════════════════════
-
-const _COLOR_ATTACK: Color = Color(1.0, 0.2, 0.2, 0.35)
-const _COLOR_ATTACK_ACTIVE: Color = Color(1.0, 0.85, 0.2, 0.75) # 黄色高不透明：攻击范围（攻击中）
-const _COLOR_ATTACK_RIM: Color = Color(1.0, 0.2, 0.2, 0.9)
-
-# ══════════════════════════════════════════════════════════════
 # 帧更新（由 AttackBehavior._process() 每帧调用）
 # ══════════════════════════════════════════════════════════════
 
@@ -59,13 +51,6 @@ func get_wants_attack(_host_position: Vector2) -> bool:
 		_wants_attack = false
 		return true
 	return false
-
-func draw_debug(canvas: CanvasItem, _host_position: Vector2) -> void:
-	var t := 1.0 - clampf(_cooldown_timer / attack_cooldown, 0.0, 1.0)
-	var alpha := lerpf(_COLOR_ATTACK_ACTIVE.a, _COLOR_ATTACK.a, t)
-	var fill_color := Color(_COLOR_ATTACK.r, _COLOR_ATTACK.g, _COLOR_ATTACK.b, alpha)
-	canvas.draw_circle(Vector2.ZERO, attack_range, fill_color)
-	canvas.draw_arc(Vector2.ZERO, attack_range, 0.0, TAU, 32, _COLOR_ATTACK_RIM, 1.5)
 
 # ══════════════════════════════════════════════════════════════
 # 供外部读取的状态

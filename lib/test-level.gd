@@ -5,6 +5,13 @@ const TILE_WIDTH := 2048.0
 # 摄像机相对玩家的 Y 轴偏移，负值表示在玩家头顶上方
 const CAM_OFFSET_Y := -100.0
 
+## 一键开关所有 debug draw（HitArea 碰撞形状 + 敌人 AI 行为图形）。
+@export var show_debug: bool = true :
+	set(value):
+		show_debug = value
+		if is_inside_tree():
+			_apply_debug(value)
+
 @onready var player: CharacterBody2D = $Judas
 @onready var camera: Camera2D = $Camera2D
 @onready var tile_a: StaticBody2D = $InfiniteGround/TileA
@@ -13,10 +20,20 @@ const CAM_OFFSET_Y := -100.0
 @onready var background: Sprite2D = $Background
 
 func _ready() -> void:
+	_apply_debug(show_debug)
+
 	# 注册需要显示在 HUD 上的 Entity，顺序即显示顺序
 	hud.register_entity($Judas, "Judas")
 	hud.register_entity($'KAsR-03', "KAsR-03")
 	# hud.register_entity($'KAsR-04', "KAsR-04")
+
+func _apply_debug(enabled: bool) -> void:
+	# HitArea / CollisionShape2D 的显示由引擎全局 hint 控制
+	get_tree().debug_collisions_hint = enabled
+	# 敌人 AI 行为图形由各 Enemy 节点的 show_movement_debug 控制
+	for node in get_children():
+		if node is Enemy:
+			(node as Enemy).show_movement_debug = enabled
 
 func _process(_delta: float) -> void:
 	# 摄像机水平跟随玩家，Y 轴锁定为玩家头顶固定偏移（不随跳跃抖动）

@@ -59,3 +59,8 @@ func _draw_state_debug(canvas: CanvasItem, host_position: Vector2) -> void:
 	# 当前状态绘制自身图形（守卫菱形、返回路径等）
 	if _current_state != null:
 		_current_state.draw_debug(canvas, host_position)
+	# 追击状态额外绘制追击箭头（ChaseState.draw_debug 仅有箭头，与守卫/返回图形分离）
+	if _current_state_name == "chase":
+		var chase := states.get("chase") as ChaseState
+		if chase != null:
+			chase.draw_debug(canvas, host_position)

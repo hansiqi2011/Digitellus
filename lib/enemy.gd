@@ -32,7 +32,6 @@ var ai_mode: String = ""
 # ══════════════════════════════════════════════════════════════
 
 @export var show_movement_debug: bool = true
-@export var show_attack_debug: bool = true
 
 # ══════════════════════════════════════════════════════════════
 # 行为包引用（由 _ready() 中按名称获取）
@@ -86,14 +85,12 @@ func _ready() -> void:
 # ══════════════════════════════════════════════════════════════
 
 func _process(_delta: float) -> void:
-	if show_movement_debug or show_attack_debug:
+	if show_movement_debug:
 		queue_redraw()
 
 func _draw() -> void:
 	if show_movement_debug and _movement_behavior != null:
 		_movement_behavior.draw_debug(self, global_position)
-	if show_attack_debug and _attack_behavior != null:
-		_attack_behavior.draw_debug(self, global_position)
 
 # ══════════════════════════════════════════════════════════════
 # 攻击
@@ -101,7 +98,9 @@ func _draw() -> void:
 
 func do_attack() -> void:
 	print("[%s] attack" % name)
-	super.do_attack()
+	# 直接传入 MeleeAttackState 的范围，不写入 attack_range 字段
+	var range := _attack_behavior.get_attack_range() if _attack_behavior != null else attack_range
+	activate_hit_area()
 
 # ══════════════════════════════════════════════════════════════
 # PHYSICS LOOP
@@ -112,6 +111,12 @@ func _physics_process(delta: float) -> void:
 		dir = _movement_behavior.get_dir(global_position)
 	var wants_jump := _movement_behavior.get_wants_jump(global_position) if _movement_behavior != null else false
 	var wants_attack := _attack_behavior.get_wants_attack(global_position) if _attack_behavior != null else false
+
+	# 根据移动方向更新朝向（dir == 0 时保持上一帧朝向）
+	if dir > 0.0:
+		facing_right = true
+	elif dir < 0.0:
+		facing_right = false
 
 	do_gravity(delta)
 	do_jump(wants_jump)

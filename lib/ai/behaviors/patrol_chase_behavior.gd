@@ -41,13 +41,12 @@ func _on_setup(target_node: Node2D, origin_x: float) -> void:
 # ══════════════════════════════════════════════════════════════
 
 func _draw_state_debug(canvas: CanvasItem, host_position: Vector2) -> void:
-	# 巡逻范围条（始终显示，方便对照 transition 阈值圆）
+	# 巡逻范围条（始终显示）
 	var patrol := states.get("patrol") as PatrolState
 	if patrol != null:
 		patrol.draw_debug(canvas, host_position)
-
-# ══════════════════════════════════════════════════════════════
-# 工具方法
-# ══════════════════════════════════════════════════════════════
-
-
+	# 追击状态：绘制追击箭头
+	if _current_state_name == "chase":
+		var chase := states.get("chase") as ChaseState
+		if chase != null:
+			chase.draw_debug(canvas, host_position)

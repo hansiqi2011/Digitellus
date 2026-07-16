@@ -41,3 +41,8 @@ func _draw_state_debug(canvas: CanvasItem, host_position: Vector2) -> void:
 	var idle := states.get("idle") as IdleState
 	if idle != null:
 		idle.draw_debug(canvas, host_position)
+	# 追击状态：绘制追击箭头
+	if _current_state_name == "chase":
+		var chase := states.get("chase") as ChaseState
+		if chase != null:
+			chase.draw_debug(canvas, host_position)

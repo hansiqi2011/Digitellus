@@ -47,6 +47,10 @@ var _weapon: Weapon = null
 # ══════════════════════════════════════════════════════════════
 
 func _ready() -> void:
+	# Player 的 HitArea 扫描 hurtbox 层（layer 3 = 4），
+	# 命中后由覆写的 _on_hit_area_body_entered 转发给 Weapon
+	hit_area_mask = 4  # layer 3 = hurtbox，在 super._ready() 创建 HitArea 前设置
+
 	# 通过 EntityFactory 加载并应用 JSON 配置（含体力参数和运动模式）
 	var path := config_path if config_path != "" else DEFAULT_CONFIG_PATH
 	var data := EntityFactory.load_config(path)
@@ -62,14 +66,18 @@ func _ready() -> void:
 
 	stamina = MAX_STAMINA
 
-	# 加载并装备武器
+	super._ready()
+
+	# 加载并装备武器（在 super._ready() 之后，以便用武器范围修正 HitArea 初始半径）
 	if weapon_id != "":
 		_weapon = WeaponFactory.create_by_id(weapon_id)
 		if _weapon != null:
 			_weapon.name = "Weapon"
 			add_child(_weapon)
+			# 用武器的实际范围修正 HitArea 形状，消除启动时半径与攻击时不一致的问题
+			activate_hit_area(_weapon.attack_range)
+			_hit_area.monitoring = false  # 修正后立即关闭，不实际触发命中
 
-	super._ready()
 	print("player.gd ready")
 
 # ══════════════════════════════════════════════════════════════
@@ -177,24 +185,20 @@ func do_horizontal_move(delta: float) -> void:
 	super.do_horizontal_move(delta)
 	history_accel = acceleration
 
-## 执行攻击：委托给当前装备的武器。
+## 执行攻击：检查冷却后让武器写入范围并激活 HitArea。
 func do_attack() -> void:
 	if _weapon == null or not _weapon.can_swing():
 		return
-	_weapon.swing(facing_right, velocity)
 	print("[Judas] attack")
+	_weapon.swing(velocity)  # swing() 写入 attack_range 并调用 activate_hit_area()
 
-# ══════════════════════════════════════════════════════════════
-# DEBUG DRAW
-# ══════════════════════════════════════════════════════════════
-
-func _draw() -> void:
-	# 武器攻击范围由 Weapon.draw_debug() 负责绘制，随朝向偏移
-	if _weapon != null:
-		_weapon.draw_debug(self, facing_right)
-
-func _process(_delta: float) -> void:
-	queue_redraw()
+## A1 命中回调覆写：将命中目标转发给 Weapon.on_hit()，使用武器伤害和特殊效果。
+func _on_hit_area_body_entered(body: Node2D) -> void:
+	if _weapon == null:
+		return
+	if body is Entity:
+		var dealt := _weapon.on_hit(body as Entity)
+		print("[%s] hit [%s] for %d damage" % [name, body.name, dealt])
 
 # ══════════════════════════════════════════════════════════════
 # DEBUG HUD

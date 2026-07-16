@@ -45,14 +45,6 @@ func get_wants_attack(host_position: Vector2) -> bool:
 	return attack_state.get_wants_attack(host_position)
 
 # ══════════════════════════════════════════════════════════════
-# Debug Draw 转发
-# ══════════════════════════════════════════════════════════════
-
-func draw_debug(canvas: CanvasItem, host_position: Vector2) -> void:
-	if attack_state != null:
-		attack_state.draw_debug(canvas, host_position)
-
-# ══════════════════════════════════════════════════════════════
 # 供外部读取的状态（HUD 等）
 # ══════════════════════════════════════════════════════════════
 

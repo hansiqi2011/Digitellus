@@ -30,8 +30,10 @@ size = Vector2(56, 72)
 layout_mode = 3
 anchors_preset = 15
 script = ExtResource("2_testlevel")
+show_debug = true
 
 [node name="Background" type="Sprite2D" parent="." index="0" unique_id=1012367633]
+visible = false
 z_index = -10
 texture = ExtResource("3_csghw")
 
@@ -59,6 +61,7 @@ script = ExtResource("3_groundtile")
 
 [node name="Judas" type="CharacterBody2D" parent="." index="2" unique_id=1471705669]
 position = Vector2(0, 236)
+collision_layer = 5
 collision_mask = 10
 floor_snap_length = 6.0
 script = ExtResource("3_player")
@@ -77,7 +80,7 @@ script = ExtResource("6_trail")
 
 [node name="KAsR-03" type="CharacterBody2D" parent="." index="3" unique_id=2100000001]
 position = Vector2(300, 236)
-collision_layer = 2
+collision_layer = 6
 collision_mask = 11
 script = ExtResource("6_csghw")
 target_path = NodePath("../Judas")
@@ -92,7 +95,7 @@ polygon = PackedVector2Array(-24, -32, 24, -32, 24, 32, -24, 32)
 
 [node name="KAsR-04" type="CharacterBody2D" parent="." index="4" unique_id=2100000020]
 position = Vector2(-600, 236)
-collision_layer = 2
+collision_layer = 6
 collision_mask = 11
 script = ExtResource("7_kasr04")
 target_path = NodePath("../Judas")

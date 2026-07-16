@@ -69,7 +69,12 @@ var _current_mode_name: String = ""
 # ── 状态 ──────────────────────────────────────────────────────
 var hp: int = 0 # _ready() 中初始化为 MAX_HP
 var is_alive: bool = true
-var facing_right: bool = true
+var facing_right: bool = true :
+	set(value):
+		if facing_right == value:
+			return
+		facing_right = value
+		_update_hit_area_position()
 
 # ── 运动 ──────────────────────────────────────────────────────
 ## 当前帧水平输入方向（-1 / 0 / +1），由子类的 _physics_process 写入，
@@ -88,7 +93,16 @@ var acceleration: Vector2 = Vector2.ZERO
 # ── 战斗 ──────────────────────────────────────────────────────
 var attack: int = 10
 var defense: int = 5
-var attack_range: float = 800.0
+var attack_range: float = 40.0
+
+## HitArea 扫描的碰撞层掩码。
+## 默认 4（layer 3 = hurtbox），即打所有带 hurtbox 的实体。
+## 子类可在 _ready() 中 super._ready() 之前覆写以缩小目标范围：
+##   Player 覆写为 4（layer 3），命中 hurtbox 后由 _on_hit_area_body_entered override 区分敌友。
+##   Enemy  使用默认值 4，基类命中回调直接调 take_damage，但 hurtbox 层仅玩家加入即可实现只打玩家。
+## 实际上由 test-level.tscn 中各节点 collision_layer 决定谁在 hurtbox 层。
+var hit_area_mask: int = 4  # layer 3 = hurtbox
+
 var _hit_area: Area2D
 
 # ── 重力（从项目设置读取，子类可覆盖）────────────────────────
@@ -101,20 +115,28 @@ var _gravity: float = ProjectSettings.get_setting("physics/2d/default_gravity")
 func _setup_hit_area() -> void:
 	_hit_area = Area2D.new()
 	_hit_area.name = "HitArea"
-	# 不作为被检测目标，只主动检测 layer 2（enemy）
+	# 不作为被检测目标，只主动扫描 hurtbox 层（layer 3）
 	_hit_area.collision_layer = 0
-	_hit_area.collision_mask = 2 # layer 2 = enemy
+	_hit_area.collision_mask  = hit_area_mask
+	# 平时关闭监测，仅在 do_attack() 期间短暂开启
+	_hit_area.monitoring = false
 
 	var shape := CircleShape2D.new()
-	shape.radius = attack_range / 2.0
+	shape.radius = attack_range
 
 	var col := CollisionShape2D.new()
 	col.shape = shape
 	_hit_area.add_child(col)
 	add_child(_hit_area)
 
-	# 默认朝右
-	_hit_area.position = Vector2(attack_range / 2.0, 0.0)
+	# 设置 debug 显示颜色为红色（通过 CollisionShape2D 的 debug_color 属性）
+	col.debug_color = Color(1.0, 0.0, 0.0, 0.35)
+
+	# 连接 body_entered 信号，由虚方法 _on_hit_area_body_entered 处理
+	_hit_area.body_entered.connect(_on_hit_area_body_entered)
+
+	# 初始位置随朝向偏移
+	_update_hit_area_position()
 
 func _ready() -> void:
 	hp = MAX_HP
@@ -125,6 +147,7 @@ func _ready() -> void:
 # 子类的 _physics_process 应在处理输入、调用 do_...() 后，
 # 调用 super._physics_process(delta) 执行积分与 move_and_slide。
 # ══════════════════════════════════════════════════════════════
+
 
 func _physics_process(delta: float) -> void:
 	# 统一积分：将本帧各 do_...() 写入的加速度分量合并到 velocity
@@ -185,9 +208,40 @@ func do_horizontal_move(delta: float) -> void:
 		else:
 			velocity.x = clamp(velocity.x, min(takeoff_vel_x, 0.0), _current_speed)
 
-## 处理攻击行为。无物理副作用。
+## 更新 HitArea 位置，使其随 facing_right 偏移到正确一侧。
+## 偏移量使用传入的 range，不依赖 attack_range 字段，避免运行时改写导致偏移突变。
+func _update_hit_area_position(range: float = attack_range) -> void:
+	if _hit_area == null:
+		return
+	var offset_x := range if facing_right else -range
+	_hit_area.position = Vector2(offset_x, 0.0)
+
+## 直接激活 HitArea 一个物理帧，触发命中判定。
+## range：本次攻击的范围半径，同时更新圆形大小和偏移位置。
+## 不写入 attack_range 字段，保持其作为初始化静态值不被运行时污染。
+func activate_hit_area(range: float = attack_range) -> void:
+	if _hit_area == null:
+		return
+	# 更新圆形半径
+	var col := _hit_area.get_child(0) as CollisionShape2D
+	if col != null and col.shape is CircleShape2D:
+		(col.shape as CircleShape2D).radius = range
+	_update_hit_area_position(range)
+	_hit_area.monitoring = true
+	get_tree().create_timer(get_physics_process_delta_time()).timeout.connect(
+		func(): if _hit_area != null: _hit_area.monitoring = false
+	)
+
+## 处理攻击行为。子类 override 以添加冷却/条件检查，最终调用 activate_hit_area()。
 func do_attack() -> void:
-	pass
+	activate_hit_area()
+
+## HitArea body_entered 虚方法（A1 模式）。
+## 基类默认实现：直接用 attack 属性造成伤害。
+## Player 覆写此方法，将命中转发给 Weapon.on_hit() 以使用武器伤害和特殊效果。
+func _on_hit_area_body_entered(body: Node2D) -> void:
+	if body is Entity:
+		(body as Entity).take_damage(attack, null)
 
 ## 受击接口。由武器的 on_hit() 调用。
 ## amount：原始伤害值（防御减免留待后续实现）。
@@ -284,8 +338,9 @@ func _apply_config(data: Dictionary) -> void:
 
 	# ── combat ─────────────────────────────────────────────────
 	var combat: Dictionary = data.get("combat", {})
-	if combat.has("attack"): attack = int(combat["attack"])
-	if combat.has("defense"): defense = int(combat["defense"])
+	if combat.has("attack"):       attack       = int(combat["attack"])
+	if combat.has("defense"):      defense      = int(combat["defense"])
+	if combat.has("attack_range"): attack_range = float(combat["attack_range"])
 
 	# ── movement ───────────────────────────────────────────────
 	var mov: Dictionary = data.get("movement", {})
