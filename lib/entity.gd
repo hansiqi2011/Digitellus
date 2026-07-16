@@ -134,8 +134,8 @@ func _setup_hit_area() -> void:
 	_hit_area.add_child(col)
 	add_child(_hit_area)
 
-	# 设置 debug 显示颜色为红色（通过 CollisionShape2D 的 debug_color 属性）
-	col.debug_color = Color(1.0, 0.0, 0.0, 0.35)
+	# 初始颜色与动态渐变系统的静止值一致，避免首帧闪烁
+	col.debug_color = Color(1.0, 0.0, 0.0, _HIT_AREA_ALPHA_IDLE)
 
 	# 连接 body_entered / body_exited 信号
 	_hit_area.body_entered.connect(_on_hit_area_body_entered)
