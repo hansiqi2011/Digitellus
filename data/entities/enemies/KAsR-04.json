@@ -28,11 +28,11 @@
                 "tau_accel": 0.50,
                 "tau_brake": 0.15
             },
-            "return": {
-                "speed": 150.0,
-                "tau_accel": 0.30,
-                "tau_brake": 0.20
-            }
+            "move_to": {
+                    "speed": 150.0,
+                    "tau_accel": 0.30,
+                    "tau_brake": 0.20
+                }
         }
     },
     "ai": {
@@ -46,8 +46,8 @@
                 "chase": {
                     "type": "chase"
                 },
-                "return": {
-                    "type": "return"
+                "move_to": {
+                    "type": "move_to"
                 }
             },
             "transitions": [
@@ -59,14 +59,14 @@
                 {
                     "type": "distance",
                     "from": "chase",
-                    "to": "return",
+                    "to": "move_to",
                     "threshold": 500.0,
                     "comparator": "greater",
                     "hold_duration": 2.0
                 },
                 {
                     "type": "arrived",
-                    "from": "return",
+                    "from": "move_to",
                     "to": "guard",
                     "arrival_threshold": 8.0
                 }

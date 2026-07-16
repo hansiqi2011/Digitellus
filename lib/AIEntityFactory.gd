@@ -35,12 +35,12 @@ const _ATTACK_BEHAVIOR_REGISTRY: Dictionary = {
 }
 
 const _STATE_REGISTRY: Dictionary = {
-	"patrol": preload("res://lib/ai/states/patrol_state.gd"),
-	"idle":   preload("res://lib/ai/states/idle_state.gd"),
-	"guard":  preload("res://lib/ai/states/guard_state.gd"),
-	"chase":  preload("res://lib/ai/states/chase_state.gd"),
-	"return": preload("res://lib/ai/states/return_state.gd"),
-	"melee":  preload("res://lib/ai/states/melee_attack_state.gd"),
+	"patrol":  preload("res://lib/ai/states/patrol_state.gd"),
+	"idle":    preload("res://lib/ai/states/idle_state.gd"),
+	"guard":   preload("res://lib/ai/states/guard_state.gd"),
+	"chase":   preload("res://lib/ai/states/chase_state.gd"),
+	"move_to": preload("res://lib/ai/states/move_to_state.gd"),
+	"melee":   preload("res://lib/ai/states/melee_attack_state.gd"),
 }
 
 const _TRANSITION_REGISTRY: Dictionary = {
@@ -138,8 +138,8 @@ static func _build_state(cfg: Dictionary) -> AIState:
 			(state as PatrolState).patrol_range      = float(cfg.get("patrol_range",      200.0))
 		"guard":
 			(state as GuardState).guard_facing_right  = bool(cfg.get("guard_facing_right", true))
-		"return":
-			pass  # arrival_threshold 已移至 ArrivedTransition，ReturnState 无需配置
+		"move_to":
+			pass  # target_x 由行为包在 setup() 中注入，MoveToState 无需 JSON 配置
 		"melee":
 			(state as MeleeAttackState).attack_range    = float(cfg.get("attack_range",    80.0))
 			(state as MeleeAttackState).attack_cooldown = float(cfg.get("attack_cooldown", 1.5))
@@ -200,11 +200,11 @@ static func _default_transitions_for(behavior_type: String, cfg: Dictionary) -> 
 			]
 		"guard_chase":
 			return [
-				{ "type": "hit",      "from": "guard",  "to": "chase" },
-				{ "type": "distance", "from": "chase",  "to": "return",
+				{ "type": "hit",      "from": "guard",   "to": "chase" },
+				{ "type": "distance", "from": "chase",   "to": "move_to",
 				  "threshold": disengage, "comparator": "greater",
 				  "hold_duration": delay },
-				{ "type": "arrived",  "from": "return", "to": "guard",
+				{ "type": "arrived",  "from": "move_to", "to": "guard",
 				  "arrival_threshold": arrival },
 			]
 	return []

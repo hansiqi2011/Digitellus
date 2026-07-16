@@ -132,11 +132,11 @@ func _physics_process(delta: float) -> void:
 
 func _on_ai_mode_changed(new_mode: String) -> void:
 	ai_mode = _movement_behavior.get_current_behavior_name()
-	match new_mode:
-		"chase":
-			set_movement_mode("chase")
-		_:
-			set_movement_mode(DEFAULT_MODE)
+	# AI 状态名与移动模式名一致时直接切换；不存在则回退到默认模式
+	if _movement_modes.has(new_mode):
+		set_movement_mode(new_mode)
+	else:
+		set_movement_mode(DEFAULT_MODE)
 
 # ══════════════════════════════════════════════════════════════
 # DEBUG HUD

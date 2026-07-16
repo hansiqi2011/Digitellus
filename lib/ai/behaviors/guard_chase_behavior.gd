@@ -7,14 +7,14 @@ extends MovementBehaviorBase
 ## 转换逻辑完全由注入的 AITransition 列表驱动，此类不含内联条件。
 ##
 ## 工厂负责注入：
-##   states["guard"]  = GuardState
-##   states["chase"]  = ChaseState
-##   states["return"] = ReturnState
+##   states["guard"]   = GuardState
+##   states["chase"]   = ChaseState
+##   states["move_to"] = MoveToState
 ##   transitions = [
-##     HitTransition     (from="guard",  to="chase"),
-##     DistanceTransition(from="chase",  to="return", threshold=disengage_range,
+##     HitTransition     (from="guard",   to="chase"),
+##     DistanceTransition(from="chase",   to="move_to", threshold=disengage_range,
 ##                        comparator="greater", hold_duration=disengage_delay),
-##     ArrivedTransition (from="return", to="guard",  arrival_threshold=...),
+##     ArrivedTransition (from="move_to", to="guard",   arrival_threshold=...),
 ##   ]
 
 # ══════════════════════════════════════════════════════════════
@@ -34,7 +34,11 @@ func _on_setup(target_node: Node2D, origin_x: float) -> void:
 	var chase := states.get("chase") as ChaseState
 	if chase != null:
 		chase.target = target_node
-	# ArrivedTransition 需要守卫点 X 坐标
+	# MoveToState 需要目标点 X 坐标（用于计算移动方向）
+	var move_to := states.get("move_to") as MoveToState
+	if move_to != null:
+		move_to.target_x = origin_x
+	# ArrivedTransition 需要守卫点 X 坐标（用于到达判定）
 	for t in transitions:
 		if t is ArrivedTransition:
 			(t as ArrivedTransition).target_x = origin_x
