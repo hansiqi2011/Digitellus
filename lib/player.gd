@@ -205,6 +205,12 @@ func _on_hit_area_body_entered(body: Node2D) -> void:
 # DEBUG HUD
 # ══════════════════════════════════════════════════════════════
 
+## 返回武器攻击冷却进度：0.0 = 刚攻击，1.0 = 可再次攻击。
+func get_attack_cooldown_progress() -> float:
+	if _weapon == null or _weapon.attack_cooldown <= 0.0:
+		return 1.0
+	return 1.0 - clampf(_weapon.get_cooldown_remaining() / _weapon.attack_cooldown, 0.0, 1.0)
+
 func _format_hud_field(field: String) -> String:
 	match field:
 		"stamina": return "  SP:      %.0f / %.0f" % [stamina, MAX_STAMINA]

@@ -149,6 +149,19 @@ func _ready() -> void:
 	hp = MAX_HP
 	_setup_hit_area()
 
+func _process(_delta: float) -> void:
+	_update_hit_area_debug_color()
+
+func _update_hit_area_debug_color() -> void:
+	if _hit_area == null:
+		return
+	var col := _hit_area.get_child(0) as CollisionShape2D
+	if col == null:
+		return
+	var t := get_attack_cooldown_progress()  # 0.0 = 刚攻击，1.0 = 冷却结束
+	var alpha := lerpf(_HIT_AREA_ALPHA_ACTIVE, _HIT_AREA_ALPHA_IDLE, t)
+	col.debug_color = Color(1.0, 0.0, 0.0, alpha)
+
 # ══════════════════════════════════════════════════════════════
 # PHYSICS LOOP
 # 子类的 _physics_process 应在处理输入、调用 do_...() 后，
@@ -279,6 +292,19 @@ func take_damage(amount: int, _source_weapon: Weapon = null) -> void:
 ## 受击信号。take_damage() 每次调用时发出，无论是否造成伤害。
 ## source_weapon：来源武器节点（可为 null）。
 signal hit_received(source_weapon: Node)
+
+# ══════════════════════════════════════════════════════════════
+# DEBUG HUD AREA COOLDOWN VISUAL
+# ══════════════════════════════════════════════════════════════
+
+## HitArea debug_color 的 alpha 范围：冷却结束（低）→ 刚攻击（高）。
+const _HIT_AREA_ALPHA_IDLE:   float = 0.08
+const _HIT_AREA_ALPHA_ACTIVE: float = 0.55
+
+## 返回攻击冷却进度：0.0 = 刚攻击（冷却中），1.0 = 冷却结束（可再次攻击）。
+## 子类 override 以返回实际冷却数据；基类默认返回 1.0（无冷却状态）。
+func get_attack_cooldown_progress() -> float:
+	return 1.0
 
 # ══════════════════════════════════════════════════════════════
 # DEBUG HUD

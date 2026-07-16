@@ -142,6 +142,15 @@ func _on_ai_mode_changed(new_mode: String) -> void:
 # DEBUG HUD
 # ══════════════════════════════════════════════════════════════
 
+## 返回近战攻击冷却进度：0.0 = 刚攻击，1.0 = 可再次攻击。
+func get_attack_cooldown_progress() -> float:
+	if _attack_behavior == null:
+		return 1.0
+	var state := _attack_behavior.attack_state
+	if state == null or state.attack_cooldown <= 0.0:
+		return 1.0
+	return 1.0 - clampf(state.get_cooldown_remaining() / state.attack_cooldown, 0.0, 1.0)
+
 func _format_hud_field(field: String) -> String:
 	match field:
 		"ai_mode": return "  AI:      %s" % ai_mode
