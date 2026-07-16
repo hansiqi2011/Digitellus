@@ -87,6 +87,7 @@ func _ready() -> void:
 func _process(_delta: float) -> void:
 	if show_movement_debug:
 		queue_redraw()
+	super._process(_delta)
 
 func _draw() -> void:
 	if show_movement_debug and _movement_behavior != null:
