@@ -69,6 +69,11 @@
                     "from": "move_to",
                     "to": "guard",
                     "arrival_threshold": 8.0
+                },
+                {
+                    "type": "hit",
+                    "from": "move_to",
+                    "to": "chase"
                 }
             ]
         },
