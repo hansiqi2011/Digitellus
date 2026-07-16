@@ -99,13 +99,14 @@ var attack_range: float = 40.0
 ## 由场景脚本（test-level.gd）统一控制。
 static var hit_area_log_enabled: bool = false
 
+## HitArea 命中窗口剩余物理帧数。> 0 时保持 monitoring=true，归零时关闭。
+var _hit_area_active_frames: int = 0
+
 ## HitArea 扫描的碰撞层掩码。
-## 默认 4（layer 3 = hurtbox），即打所有带 hurtbox 的实体。
-## 子类可在 _ready() 中 super._ready() 之前覆写以缩小目标范围：
-##   Player 覆写为 4（layer 3），命中 hurtbox 后由 _on_hit_area_body_entered override 区分敌友。
-##   Enemy  使用默认值 4，基类命中回调直接调 take_damage，但 hurtbox 层仅玩家加入即可实现只打玩家。
-## 实际上由 test-level.tscn 中各节点 collision_layer 决定谁在 hurtbox 层。
-var hit_area_mask: int = 4  # layer 3 = hurtbox
+## 默认 1（layer 1 = player），即敌人 HitArea 只打玩家。
+## Player 在 _ready() 中覆写为 2（layer 2 = enemy），只打敌人。
+## 层分配：layer 1 = player，layer 2 = enemy，layer 3 已废弃（原 hurtbox），layer 4 = ground。
+var hit_area_mask: int = 1  # layer 1 = player
 
 var _hit_area: Area2D
 
@@ -156,6 +157,12 @@ func _ready() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	# HitArea 命中窗口倒计时：保证至少跨越一个完整物理步后才关闭 monitoring
+	if _hit_area_active_frames > 0:
+		_hit_area_active_frames -= 1
+		if _hit_area_active_frames == 0 and _hit_area != null:
+			_hit_area.monitoring = false
+
 	# 统一积分：将本帧各 do_...() 写入的加速度分量合并到 velocity
 	velocity += acceleration * delta
 	move_and_slide()
@@ -222,7 +229,7 @@ func _update_hit_area_position(range: float = attack_range) -> void:
 	var offset_x := range if facing_right else -range
 	_hit_area.position = Vector2(offset_x, 0.0)
 
-## 直接激活 HitArea 一个物理帧，触发命中判定。
+## 直接激活 HitArea，保持 2 个物理帧后关闭，确保 body_entered 信号在窗口内触发。
 ## range：本次攻击的范围半径，同时更新圆形大小和偏移位置。
 ## 不写入 attack_range 字段，保持其作为初始化静态值不被运行时污染。
 func activate_hit_area(range: float = attack_range) -> void:
@@ -234,9 +241,8 @@ func activate_hit_area(range: float = attack_range) -> void:
 		(col.shape as CircleShape2D).radius = range
 	_update_hit_area_position(range)
 	_hit_area.monitoring = true
-	get_tree().create_timer(get_physics_process_delta_time()).timeout.connect(
-		func(): if _hit_area != null: _hit_area.monitoring = false
-	)
+	# 用物理帧计数器控制关闭时机，避免 create_timer 的 idle 帧时序问题
+	_hit_area_active_frames = 2
 
 ## 处理攻击行为。子类 override 以添加冷却/条件检查，最终调用 activate_hit_area()。
 func do_attack() -> void:
@@ -246,6 +252,8 @@ func do_attack() -> void:
 ## 基类默认实现：直接用 attack 属性造成伤害。
 ## Player 覆写此方法，将命中转发给 Weapon.on_hit() 以使用武器伤害和特殊效果。
 func _on_hit_area_body_entered(body: Node2D) -> void:
+	if body == self:  # 方案 B：保险过滤，防止自身误触发
+		return
 	if body is Entity:
 		(body as Entity).take_damage(attack, null)
 

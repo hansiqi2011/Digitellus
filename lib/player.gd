@@ -47,9 +47,8 @@ var _weapon: Weapon = null
 # ══════════════════════════════════════════════════════════════
 
 func _ready() -> void:
-	# Player 的 HitArea 扫描 hurtbox 层（layer 3 = 4），
-	# 命中后由覆写的 _on_hit_area_body_entered 转发给 Weapon
-	hit_area_mask = 4  # layer 3 = hurtbox，在 super._ready() 创建 HitArea 前设置
+	# Player 的 HitArea 扫描 enemy 层（layer 2 = 2），在 super._ready() 创建 HitArea 前设置
+	hit_area_mask = 2  # layer 2 = enemy
 
 	# 通过 EntityFactory 加载并应用 JSON 配置（含体力参数和运动模式）
 	var path := config_path if config_path != "" else DEFAULT_CONFIG_PATH
@@ -194,6 +193,8 @@ func do_attack() -> void:
 
 ## A1 命中回调覆写：将命中目标转发给 Weapon.on_hit()，使用武器伤害和特殊效果。
 func _on_hit_area_body_entered(body: Node2D) -> void:
+	if body == self:  # 方案 B：保险过滤
+		return
 	if _weapon == null:
 		return
 	if body is Entity:
