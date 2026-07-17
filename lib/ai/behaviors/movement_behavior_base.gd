@@ -74,14 +74,20 @@ func get_dir(host_position: Vector2) -> float:
 		return 0.0
 	return _current_state.get_dir(host_position)
 
-## Debug 绘制：先绘制所有激活 transition 的条件图形，再由子类叠加状态图形。
+## Debug 绘制：
+##   1. 绘制所有激活 transition 的条件图形
+##   2. 绘制当前激活状态的 draw_debug()
+##   3. 子类通过 _draw_extra_debug() 叠加额外图形（如追击箭头）
 func draw_debug(canvas: CanvasItem, host_position: Vector2) -> void:
 	for t in transitions:
 		t.draw_debug(canvas, host_position, _current_state_name)
-	_draw_state_debug(canvas, host_position)
+	if _current_state != null:
+		_current_state.draw_debug(canvas, host_position)
+	_draw_extra_debug(canvas, host_position)
 
-## 子类 override：在 transition 图形之上叠加状态专属图形（如巡逻范围条）。
-func _draw_state_debug(_canvas: CanvasItem, _host_position: Vector2) -> void:
+## 子类 override：叠加当前状态 draw_debug() 之外的额外图形。
+## 默认空实现，不需要额外绘制的行为包无需 override。
+func _draw_extra_debug(_canvas: CanvasItem, _host_position: Vector2) -> void:
 	pass
 
 # ══════════════════════════════════════════════════════════════

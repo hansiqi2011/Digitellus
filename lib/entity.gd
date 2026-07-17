@@ -329,6 +329,7 @@ func get_hud_stats(label_name: String = "") -> String:
 
 ## 根据字段名返回格式化的单行 HUD 文本。
 ## 子类 override 以处理自己新增的字段，未识别的字段调用 super。
+## 基类 _: 分支：尝试将 field 当作 Entity 属性名直接读取（Object.get()）。
 func _format_hud_field(field: String) -> String:
 	match field:
 		"hp":    return "  HP:      %d / %d" % [hp, MAX_HP]
@@ -336,7 +337,11 @@ func _format_hud_field(field: String) -> String:
 		"def":   return "  DEF:     %d" % defense
 		"spd_x": return "  spd-x:   %.0f" % velocity.x
 		"spd_y": return "  spd-y:   %.0f" % velocity.y
-	return ""
+		_:
+			var val = get(field)
+			if val != null:
+				return "  %s: %s" % [field, str(val)]
+			return ""
 
 # ══════════════════════════════════════════════════════════════
 # MOVEMENT MODE API

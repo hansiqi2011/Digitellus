@@ -45,6 +45,7 @@ var _attack_behavior: AttackBehavior
 # ══════════════════════════════════════════════════════════════
 
 func _ready() -> void:
+	hud_stats_fields = ["hp", "atk", "def", "spd_x", "spd_y", "ai_mode"]
 	if config_path == "":
 		push_warning("Enemy (%s): config_path is empty, skipping JSON config." % name)
 	else:
@@ -154,7 +155,8 @@ func get_attack_cooldown_progress() -> float:
 
 func _format_hud_field(field: String) -> String:
 	match field:
-		"ai_mode": return "  AI:      %s" % ai_mode
+		# ai_mode 是普通属性，走基类 _: 分支自动读取
+		# atk_cd 需要计算，显式处理
 		"atk_cd":
 			var cd := "%.1fs" % _attack_behavior.get_cooldown_remaining() \
 				if _attack_behavior != null else "N/A"

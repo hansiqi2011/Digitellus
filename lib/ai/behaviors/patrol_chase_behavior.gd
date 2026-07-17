@@ -40,12 +40,8 @@ func _on_setup(target_node: Node2D, origin_x: float) -> void:
 # Debug Draw
 # ══════════════════════════════════════════════════════════════
 
-func _draw_state_debug(canvas: CanvasItem, host_position: Vector2) -> void:
-	# 巡逻范围条（始终显示）
-	var patrol := states.get("patrol") as PatrolState
-	if patrol != null:
-		patrol.draw_debug(canvas, host_position)
-	# 追击状态：绘制追击箭头
+func _draw_extra_debug(canvas: CanvasItem, host_position: Vector2) -> void:
+	# 追击状态：叠加追击箭头（基类已绘制当前 state 图形，此处仅补充箭头）
 	if _current_state_name == "chase":
 		var chase := states.get("chase") as ChaseState
 		if chase != null:

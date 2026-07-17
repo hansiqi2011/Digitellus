@@ -213,9 +213,9 @@ func get_attack_cooldown_progress() -> float:
 
 func _format_hud_field(field: String) -> String:
 	match field:
+		# stamina/acl_x/acl_y 是普通属性，走基类 _: 分支自动读取
+		# 以下字段需要特殊格式化，显式处理
 		"stamina": return "  SP:      %.0f / %.0f" % [stamina, MAX_STAMINA]
-		"acl_x":   return "  acl-x:   %.0f" % history_accel.x
-		"acl_y":   return "  acl-y:   %.0f" % history_accel.y
 		"weapon":
 			var weapon_str := "%s (CD: %.1fs)" % [_weapon.weapon_name, _weapon.get_cooldown_remaining()] \
 				if _weapon != null else "none"
