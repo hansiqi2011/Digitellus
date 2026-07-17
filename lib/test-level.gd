@@ -6,14 +6,14 @@ const TILE_WIDTH := 2048.0
 const CAM_OFFSET_Y := -100.0
 
 ## 一键开关所有 debug draw（HitArea 碰撞形状 + 敌人 AI 行为图形）。
-@export var show_debug: bool = true :
+@export var show_debug: bool = true:
 	set(value):
 		show_debug = value
 		if is_inside_tree():
 			_apply_debug(value)
 
 ## 开关 HitArea body_entered / body_exited 事件日志。
-@export var log_hit_area_events: bool = false :
+@export var log_hit_area_events: bool = false:
 	set(value):
 		log_hit_area_events = value
 		Entity.hit_area_log_enabled = value
@@ -54,8 +54,8 @@ func _process(_delta: float) -> void:
 	background.global_position = camera.global_position
 
 	# 无限地面：将移出视野的砖块挪到另一侧
-	_reposition_tile(tile_a, tile_b)
-	_reposition_tile(tile_b, tile_a)
+	# _reposition_tile(tile_a, tile_b)
+	# _reposition_tile(tile_b, tile_a)
 
 func _reposition_tile(tile: StaticBody2D, other: StaticBody2D) -> void:
 	var px := player.global_position.x

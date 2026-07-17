@@ -26,10 +26,10 @@ func _process(delta: float) -> void:
 	lines.append("FPS: %d" % roundi(1.0 / delta))
 
 	for entry in _entries:
+		if not is_instance_valid(entry[0]):
+			continue
 		var entity: Entity = entry[0]
 		var label: String = entry[1]
-		if entity == null:
-			continue
 		lines.append("")
 		lines.append(entity.get_hud_stats(label))
 

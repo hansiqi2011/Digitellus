@@ -3,7 +3,7 @@
     "name": "基础剑",
     "damage": 20,
     "range": 80.0,
-    "cooldown": 0.5,
+    "cooldown": 0.3,
     "weight": "light",
     "edge_type": "sharp"
 }
