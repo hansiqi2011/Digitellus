@@ -9,7 +9,8 @@
     },
     "combat": {
         "attack": 20,
-        "defense": 10
+        "defense": 10,
+        "attack_range": 100.0
     },
     "movement": {
         "air_control": 0.0,
