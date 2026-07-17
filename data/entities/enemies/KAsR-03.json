@@ -31,43 +31,26 @@
         }
     },
     "ai": {
-        "movement": {
-            "type": "patrol_chase",
-            "states": {
-                "patrol": {
-                    "type": "patrol",
-                    "patrol_range": 200.0
+        "behaviors": [
+            {
+                "type": "patrol_chase",
+                "states": {
+                    "patrol": { "type": "patrol", "patrol_range": 200.0 },
+                    "chase":  { "type": "chase" }
                 },
-                "chase": {
-                    "type": "chase"
-                }
+                "transitions": [
+                    { "type": "distance", "from": "patrol", "to": "chase",
+                      "threshold": 200.0, "comparator": "less" },
+                    { "type": "distance", "from": "chase",  "to": "patrol",
+                      "threshold": 500.0, "comparator": "greater" }
+                ]
             },
-            "transitions": [
-                {
-                    "type": "distance",
-                    "from": "patrol",
-                    "to": "chase",
-                    "threshold": 200.0,
-                    "comparator": "less"
-                },
-                {
-                    "type": "distance",
-                    "from": "chase",
-                    "to": "patrol",
-                    "threshold": 500.0,
-                    "comparator": "greater"
-                }
-            ]
-        },
-        "attack": {
-            "type": "melee_attack",
-            "states": {
-                "melee": {
-                    "type": "melee",
-                    "attack_range": 80.0,
-                    "attack_cooldown": 1.5
+            {
+                "type": "melee_attack",
+                "states": {
+                    "melee": { "type": "melee", "attack_range": 80.0, "attack_cooldown": 1.5 }
                 }
             }
-        }
+        ]
     }
 }

@@ -18,74 +18,35 @@
         "jump_force": -400.0,
         "default_mode": "guard",
         "modes": {
-            "guard": {
-                "speed": 0.0,
-                "tau_accel": 0.01,
-                "tau_brake": 0.01
-            },
-            "chase": {
-                "speed": 200.0,
-                "tau_accel": 0.50,
-                "tau_brake": 0.15
-            },
-            "move_to": {
-                    "speed": 150.0,
-                    "tau_accel": 0.30,
-                    "tau_brake": 0.20
-                }
+            "guard":   { "speed": 0.0,   "tau_accel": 0.01, "tau_brake": 0.01 },
+            "chase":   { "speed": 200.0, "tau_accel": 0.50, "tau_brake": 0.15 },
+            "move_to": { "speed": 150.0, "tau_accel": 0.30, "tau_brake": 0.20 }
         }
     },
     "ai": {
-        "movement": {
-            "type": "guard_chase",
-            "states": {
-                "guard": {
-                    "type": "guard",
-                    "guard_facing_right": false
+        "behaviors": [
+            {
+                "type": "guard_chase",
+                "states": {
+                    "guard":   { "type": "guard", "guard_facing_right": false },
+                    "chase":   { "type": "chase" },
+                    "move_to": { "type": "move_to" }
                 },
-                "chase": {
-                    "type": "chase"
-                },
-                "move_to": {
-                    "type": "move_to"
-                }
+                "transitions": [
+                    { "type": "hit",      "from": "guard",   "to": "chase" },
+                    { "type": "distance", "from": "chase",   "to": "move_to",
+                      "threshold": 500.0, "comparator": "greater", "hold_duration": 2.0 },
+                    { "type": "arrived",  "from": "move_to", "to": "guard",
+                      "arrival_threshold": 8.0 },
+                    { "type": "hit",      "from": "move_to", "to": "chase" }
+                ]
             },
-            "transitions": [
-                {
-                    "type": "hit",
-                    "from": "guard",
-                    "to": "chase"
-                },
-                {
-                    "type": "distance",
-                    "from": "chase",
-                    "to": "move_to",
-                    "threshold": 500.0,
-                    "comparator": "greater",
-                    "hold_duration": 2.0
-                },
-                {
-                    "type": "arrived",
-                    "from": "move_to",
-                    "to": "guard",
-                    "arrival_threshold": 8.0
-                },
-                {
-                    "type": "hit",
-                    "from": "move_to",
-                    "to": "chase"
-                }
-            ]
-        },
-        "attack": {
-            "type": "melee_attack",
-            "states": {
-                "melee": {
-                    "type": "melee",
-                    "attack_range": 100.0,
-                    "attack_cooldown": 2.0
+            {
+                "type": "melee_attack",
+                "states": {
+                    "melee": { "type": "melee", "attack_range": 100.0, "attack_cooldown": 2.0 }
                 }
             }
-        }
+        ]
     }
 }

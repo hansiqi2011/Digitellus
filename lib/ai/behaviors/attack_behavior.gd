@@ -2,11 +2,10 @@ class_name AttackBehavior
 extends AIBehavior
 
 ## 攻击行为包（Node，第二层）。
-## 持有一个 AttackState Resource，负责驱动其帧更新（tick），
-## 并向上层提供 get_wants_attack() 接口。
-## 与移动状态（patrol/chase）完全独立，持续运行。
 ##
-## State 由 AIEntityFactory 在运行时注入，不再通过 @export / Inspector 指定。
+## 在自己的 _physics_process 中驱动 MeleeAttackState 的冷却计时，
+## 当 attack_state 触发时直接调用 _entity.do_attack()。
+## Entity 无需感知此行为包的存在。
 
 # ══════════════════════════════════════════════════════════════
 # 运行时配置（由 AIEntityFactory 写入）
@@ -16,36 +15,29 @@ extends AIBehavior
 var attack_state: MeleeAttackState
 
 # ══════════════════════════════════════════════════════════════
-# 初始化（由宿主 _ready() 调用）
+# setup
 # ══════════════════════════════════════════════════════════════
 
-func setup(target_node: Node2D) -> void:
+func _on_setup(cfg: Dictionary) -> void:
+	var target_node: Node2D = cfg.get("target_node", null)
 	if attack_state != null:
 		attack_state.target = target_node
 
 # ══════════════════════════════════════════════════════════════
-# 帧更新（驱动 AttackState 的冷却计时）
+# 帧更新：驱动冷却计时，条件满足时直接调用 entity.do_attack()
 # ══════════════════════════════════════════════════════════════
 
-func _process(delta: float) -> void:
-	if attack_state == null:
+## 由 Enemy._physics_process() 在物理积分前显式调用，确保时序正确。
+func tick_physics(delta: float) -> void:
+	if attack_state == null or _entity == null:
 		return
-	var host := get_parent() as Node2D
-	if host == null:
-		return
-	attack_state.tick(delta, host.global_position)
+	var pos := _entity.global_position
+	attack_state.tick(delta, pos)
+	if attack_state.get_wants_attack(pos):
+		_entity.do_attack()
 
 # ══════════════════════════════════════════════════════════════
-# 接口实现（override AIBehavior）
-# ══════════════════════════════════════════════════════════════
-
-func get_wants_attack(host_position: Vector2) -> bool:
-	if attack_state == null:
-		return false
-	return attack_state.get_wants_attack(host_position)
-
-# ══════════════════════════════════════════════════════════════
-# 供外部读取的状态（HUD 等）
+# 供外部读取的状态（HUD、debug 等）
 # ══════════════════════════════════════════════════════════════
 
 func get_cooldown_remaining() -> float:

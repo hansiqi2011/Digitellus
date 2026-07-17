@@ -5,31 +5,12 @@ extends MovementBehaviorBase
 ##
 ## 状态：idle ↔ chase
 ## 转换逻辑完全由注入的 AITransition 列表驱动，此类不含内联条件。
-##
-## 工厂负责注入：
-##   states["idle"]  = IdleState
-##   states["chase"] = ChaseState
-##   transitions = [
-##     DistanceTransition(from="idle",  to="chase", threshold=trigger_range,   comparator="less"),
-##     DistanceTransition(from="chase", to="idle",  threshold=disengage_range, comparator="greater"),
-##   ]
-
-# ══════════════════════════════════════════════════════════════
-# 初始化
-# ══════════════════════════════════════════════════════════════
 
 func _ready() -> void:
 	initial_state = "idle"
 	super._ready()
 
-# ══════════════════════════════════════════════════════════════
-# setup 副作用
-# ══════════════════════════════════════════════════════════════
-
-func _on_setup(target_node: Node2D, _origin_x: float) -> void:
-	# ChaseState 需要目标引用
+func _on_movement_setup(target_node: Node2D, _origin_x: float) -> void:
 	var chase := states.get("chase") as ChaseState
 	if chase != null:
 		chase.target = target_node
-
-

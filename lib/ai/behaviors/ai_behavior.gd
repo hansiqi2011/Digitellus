@@ -2,27 +2,45 @@ class_name AIBehavior
 extends Node
 
 ## 行为包基类（Node，第二层）。
-## 持有一个或多个 AIDecider（Resource），管理它们的生命周期与调用。
-## 子类负责具体的状态机逻辑，对上层（KAsR03 等）提供统一的查询接口。
+##
+## 新架构：behavior 主控模式。
+## behavior 作为 Entity 的子节点，在自己的 _physics_process 中
+## 直接读取 / 修改宿主 Entity 的属性（如 dir、facing_right），
+## 或直接调用宿主方法（如 do_attack()）。
+## Entity 无需感知 behavior 的存在，只负责物理积分。
+##
+## 时序保证：
+##   behavior 节点的 physics_process_priority 默认为 0，
+##   Entity（CharacterBody2D）的 physics_process_priority 设为 1，
+##   确保 behavior 先于 Entity 执行 _physics_process，
+##   Entity 读取到的 dir 等属性是本帧 behavior 写入的最新值。
 ##
 ## 调用约定：
-##   宿主在 _ready() 中调用 setup(...) 注入静态引用（target 等）。
-##   宿主在 _physics_process 中调用 get_dir / get_wants_jump / get_wants_attack，
-##   并将 host_position 作为参数传入。
+##   工厂调用 setup_behavior(entity, cfg) 注入宿主引用和配置。
+##   子类在 _physics_process 中直接操作 _entity。
+
+# ══════════════════════════════════════════════════════════════
+# 运行时引用
+# ══════════════════════════════════════════════════════════════
+
+## 宿主 Entity 引用，由 setup_behavior() 注入。
+var _entity: Entity = null
 
 # ══════════════════════════════════════════════════════════════
 # 接口方法（虚方法，子类按需 override）
 # ══════════════════════════════════════════════════════════════
 
-## 返回本帧水平移动方向（-1.0 / 0.0 / +1.0）。
-## host_position：宿主当前世界坐标，每帧由宿主传入。
-func get_dir(_host_position: Vector2) -> float:
-	return 0.0
+## 注入宿主引用和配置，由工厂在 add_child 后调用。
+## entity：宿主 Entity 节点。
+## cfg：JSON 中该 behavior 的配置字典（含 target_node 等运行时引用）。
+func setup_behavior(entity: Entity, cfg: Dictionary) -> void:
+	_entity = entity
+	_on_setup(cfg)
 
-## 返回本帧是否发出跳跃指令。
-func get_wants_jump(_host_position: Vector2) -> bool:
-	return false
+## 子类 override：处理 setup 时的具体注入逻辑。
+func _on_setup(_cfg: Dictionary) -> void:
+	pass
 
-## 返回本帧是否发出攻击指令。
-func get_wants_attack(_host_position: Vector2) -> bool:
-	return false
+## Debug 绘制（由宿主 _draw() 调用）。子类按需 override。
+func draw_debug(canvas: CanvasItem, host_position: Vector2) -> void:
+	pass

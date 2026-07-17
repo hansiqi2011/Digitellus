@@ -1,36 +1,25 @@
 ## AIEntityFactory
-## 解析 JSON 中的 "ai" 字段，动态创建行为包（AIBehavior Node）、
-## 状态（AIState Resource）和转换（AITransition Resource），
-## 并将行为包挂载到 Entity 上。
+## 解析 JSON 中的 "ai" 字段，动态创建行为包（AIBehavior Node）并挂载到 Entity。
 ##
-## 用法（由 enemy.gd._ready() 调用）：
-##   AIEntityFactory.build_ai(self, data)
-##
-## JSON "ai" 字段结构：
-##   ai
-##   ├── movement
-##   │   ├── type                  → 行为包类型（"patrol_chase" / "idle_chase" / "guard_chase"）
-##   │   ├── states                → 状态字典（同前）
-##   │   └── transitions           → 转换数组（新增）
-##   │       └── [ { "type": "distance", "from": "patrol", "to": "chase",
-##   │               "threshold": 200.0, "comparator": "less" }, ... ]
-##   └── attack
-##       ├── type
-##       └── states
+## 新架构：behavior 主控模式，取消 movement/attack 的硬编码区分。
+## JSON 格式：
+##   "ai": {
+##     "behaviors": [
+##       { "type": "patrol_chase", "states": {...}, "transitions": [...] },
+##       { "type": "melee_attack", "states": {...} }
+##     ]
+##   }
 
 extends RefCounted
 
 # ══════════════════════════════════════════════════════════════
-# 注册表
+# 统一注册表
 # ══════════════════════════════════════════════════════════════
 
-const _MOVEMENT_BEHAVIOR_REGISTRY: Dictionary = {
+const _BEHAVIOR_REGISTRY: Dictionary = {
 	"patrol_chase": preload("res://lib/ai/behaviors/patrol_chase_behavior.gd"),
 	"idle_chase":   preload("res://lib/ai/behaviors/idle_chase_behavior.gd"),
 	"guard_chase":  preload("res://lib/ai/behaviors/guard_chase_behavior.gd"),
-}
-
-const _ATTACK_BEHAVIOR_REGISTRY: Dictionary = {
 	"melee_attack": preload("res://lib/ai/behaviors/attack_behavior.gd"),
 }
 
@@ -57,12 +46,8 @@ static func build_ai(entity: Node, data: Dictionary) -> void:
 	var ai_data: Dictionary = data.get("ai", {})
 	if ai_data.is_empty():
 		return
-	if ai_data.has("movement"):
-		var behavior := _build_movement_behavior(ai_data["movement"])
-		if behavior != null:
-			entity.add_child(behavior)
-	if ai_data.has("attack"):
-		var behavior := _build_attack_behavior(ai_data["attack"])
+	for b_cfg in ai_data.get("behaviors", []):
+		var behavior := _build_behavior(b_cfg)
 		if behavior != null:
 			entity.add_child(behavior)
 
@@ -70,54 +55,43 @@ static func build_ai(entity: Node, data: Dictionary) -> void:
 # 行为包构建
 # ══════════════════════════════════════════════════════════════
 
-static func _build_movement_behavior(cfg: Dictionary) -> MovementBehaviorBase:
+static func _build_behavior(cfg: Dictionary) -> AIBehavior:
 	var type: String = cfg.get("type", "")
-	var script = _MOVEMENT_BEHAVIOR_REGISTRY.get(type, null)
+	var script = _BEHAVIOR_REGISTRY.get(type, null)
 	if script == null:
-		push_warning("AIEntityFactory: unknown movement behavior type '%s'." % type)
+		push_warning("AIEntityFactory: unknown behavior type '%s'." % type)
 		return null
 
-	var behavior: MovementBehaviorBase = script.new()
-	behavior.name = "MovementBehavior"
+	var behavior: AIBehavior = script.new()
+	behavior.name = type  # 节点名即类型名，无需硬编码
 
-	# 装配状态
-	var states_cfg: Dictionary = cfg.get("states", {})
-	for key in states_cfg:
-		var state := _build_state(states_cfg[key])
-		if state != null:
-			behavior.states[key] = state
+	# MovementBehaviorBase 子类：装配 states 和 transitions
+	if behavior is MovementBehaviorBase:
+		var mb := behavior as MovementBehaviorBase
+		var states_cfg: Dictionary = cfg.get("states", {})
+		for key in states_cfg:
+			var state := _build_state(states_cfg[key])
+			if state != null:
+				mb.states[key] = state
+		var transitions_cfg: Array = cfg.get("transitions", [])
+		if transitions_cfg.is_empty():
+			transitions_cfg = _default_transitions_for(type, cfg)
+		for t_cfg in transitions_cfg:
+			var transition := _build_transition(t_cfg)
+			if transition != null:
+				mb.transitions.append(transition)
 
-	# 装配转换（JSON 显式配置优先）
-	var transitions_cfg: Array = cfg.get("transitions", [])
-	if transitions_cfg.is_empty():
-		# 无显式配置时，根据行为包类型生成默认转换
-		transitions_cfg = _default_transitions_for(type, cfg)
-
-	for t_cfg in transitions_cfg:
-		var transition := _build_transition(t_cfg)
-		if transition != null:
-			behavior.transitions.append(transition)
-
-	return behavior
-
-static func _build_attack_behavior(cfg: Dictionary) -> AttackBehavior:
-	var type: String = cfg.get("type", "")
-	var script = _ATTACK_BEHAVIOR_REGISTRY.get(type, null)
-	if script == null:
-		push_warning("AIEntityFactory: unknown attack behavior type '%s'." % type)
-		return null
-
-	var behavior: AttackBehavior = script.new()
-	behavior.name = "AttackBehavior"
-
-	var states_cfg: Dictionary = cfg.get("states", {})
-	for key in states_cfg:
-		var state := _build_state(states_cfg[key])
-		if state == null:
-			continue
-		match key:
-			"melee": behavior.attack_state = state as MeleeAttackState
-			_: push_warning("AIEntityFactory: unknown state key '%s' in attack." % key)
+	# AttackBehavior：装配 attack_state
+	elif behavior is AttackBehavior:
+		var ab := behavior as AttackBehavior
+		var states_cfg: Dictionary = cfg.get("states", {})
+		for key in states_cfg:
+			var state := _build_state(states_cfg[key])
+			if state == null:
+				continue
+			match key:
+				"melee": ab.attack_state = state as MeleeAttackState
+				_: push_warning("AIEntityFactory: unknown state key '%s' in attack behavior." % key)
 
 	return behavior
 
@@ -135,11 +109,11 @@ static func _build_state(cfg: Dictionary) -> AIState:
 	var state: AIState = script.new()
 	match type:
 		"patrol":
-			(state as PatrolState).patrol_range      = float(cfg.get("patrol_range",      200.0))
+			(state as PatrolState).patrol_range     = float(cfg.get("patrol_range",     200.0))
 		"guard":
-			(state as GuardState).guard_facing_right  = bool(cfg.get("guard_facing_right", true))
+			(state as GuardState).guard_facing_right = bool(cfg.get("guard_facing_right", true))
 		"move_to":
-			pass  # target_x 由行为包在 setup() 中注入，MoveToState 无需 JSON 配置
+			pass  # target_x 由行为包在 setup 时注入
 		"melee":
 			(state as MeleeAttackState).attack_range    = float(cfg.get("attack_range",    80.0))
 			(state as MeleeAttackState).attack_cooldown = float(cfg.get("attack_cooldown", 1.5))
@@ -169,19 +143,19 @@ static func _build_transition(cfg: Dictionary) -> AITransition:
 		"arrived":
 			(t as ArrivedTransition).arrival_threshold = float(cfg.get("arrival_threshold", 8.0))
 		"hit":
-			pass  # HitTransition 无额外参数
+			pass
 
 	return t
 
 # ══════════════════════════════════════════════════════════════
-# 默认转换生成（当 JSON 未显式提供 transitions 时的向后兼容回退）
+# 默认转换生成（向后兼容回退）
 # ══════════════════════════════════════════════════════════════
 
 static func _default_transitions_for(behavior_type: String, cfg: Dictionary) -> Array:
-	var trigger    := float(cfg.get("trigger_range",    300.0))
-	var disengage  := float(cfg.get("disengage_range",  500.0))
-	var delay      := float(cfg.get("disengage_delay",  2.0))
-	var arrival    := float(cfg.get("arrival_threshold", 8.0))
+	var trigger   := float(cfg.get("trigger_range",    300.0))
+	var disengage := float(cfg.get("disengage_range",  500.0))
+	var delay     := float(cfg.get("disengage_delay",  2.0))
+	var arrival   := float(cfg.get("arrival_threshold", 8.0))
 
 	match behavior_type:
 		"patrol_chase":
