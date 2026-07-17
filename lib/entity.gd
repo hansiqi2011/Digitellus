@@ -288,6 +288,27 @@ func take_damage(amount: int, _source_weapon: Weapon = null) -> void:
 	if hp == 0:
 		is_alive = false
 	hit_received.emit(_source_weapon)
+	_play_hit_flash()
+
+## 受击闪烁颜色。子类覆写以实现不同效果。
+func _get_hit_flash_color() -> Color:
+	return Color(1.0, 1.0, 1.0, 1.0)  # 基类默认白色
+
+## 受击闪烁：找到第一个 Polygon2D，快速切换到闪烁色后渐变恢复原色。
+func _play_hit_flash() -> void:
+	var poly := _find_polygon()
+	if poly == null:
+		return
+	var original_color := poly.color
+	poly.color = _get_hit_flash_color()
+	var tween := create_tween()
+	tween.tween_property(poly, "color", original_color, 0.2)
+
+func _find_polygon() -> Polygon2D:
+	for child in get_children():
+		if child is Polygon2D:
+			return child as Polygon2D
+	return null
 
 ## 受击信号。take_damage() 每次调用时发出，无论是否造成伤害。
 ## source_weapon：来源武器节点（可为 null）。

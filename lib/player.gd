@@ -222,6 +222,15 @@ func _format_hud_field(field: String) -> String:
 			return "  weapon:  %s" % weapon_str
 	return super._format_hud_field(field)
 
+func _get_hit_flash_color() -> Color:
+	return Color(0.4, 0.7, 1.0, 1.0)  # 蓝色：玩家受击特效
+
 func take_damage(amount: int, _source_weapon: Weapon = null) -> void:
 	print("[Judas] suffer damage of %d" % amount)
 	super.take_damage(amount, _source_weapon)
+	if not is_alive:
+		_on_player_died()
+
+func _on_player_died() -> void:
+	print("[Judas] died — Game Over")
+	get_tree().paused = true

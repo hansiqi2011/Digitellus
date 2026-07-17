@@ -140,6 +140,9 @@ func get_attack_cooldown_progress() -> float:
 			return 1.0 - clampf(b.attack_state.get_cooldown_remaining() / b.attack_state.attack_cooldown, 0.0, 1.0)
 	return 1.0
 
+func _get_hit_flash_color() -> Color:
+	return Color(1.0, 0.25, 0.25, 1.0)  # 红色：敌人受击特效
+
 func _format_hud_field(field: String) -> String:
 	match field:
 		"atk_cd":
