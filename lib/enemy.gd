@@ -104,6 +104,10 @@ func do_attack() -> void:
 # ══════════════════════════════════════════════════════════════
 
 func _physics_process(delta: float) -> void:
+	# 死亡后从场景树移除自身
+	if not is_alive:
+		queue_free()
+		return
 	# 重置 dir，behavior 将在本帧累加写入
 	dir = 0.0
 	# 驱动所有 behavior（时序保证：在物理积分之前）

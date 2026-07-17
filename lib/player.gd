@@ -233,4 +233,11 @@ func take_damage(amount: int, _source_weapon: Weapon = null) -> void:
 
 func _on_player_died() -> void:
 	print("[Judas] died — Game Over")
-	get_tree().paused = true
+	# 找到场景中的 GameOverScreen 并触发（由其自行处理暂停和暗屏渐变）
+	var screen := get_tree().get_first_node_in_group("game_over_screen")
+	if screen == null:
+		screen = get_node_or_null("/root/" + get_tree().current_scene.name + "/GameOverScreen")
+	if screen != null and screen.has_method("show_game_over"):
+		screen.show_game_over(get_tree().current_scene.scene_file_path)
+	else:
+		get_tree().paused = true  # 回退：无 GameOverScreen 时直接暂停

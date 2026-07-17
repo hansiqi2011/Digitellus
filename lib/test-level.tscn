@@ -6,11 +6,12 @@
 [ext_resource type="Script" uid="uid://ccyius8y2qbjg" path="res://lib/ground_tile.gd" id="3_groundtile"]
 [ext_resource type="Script" uid="uid://c8txsxesgpmg2" path="res://lib/player.gd" id="3_player"]
 [ext_resource type="Script" uid="uid://bk4btln0c7sbs" path="res://lib/hud.gd" id="5_hud"]
-[ext_resource type="Script" path="res://lib/player_hp_bar.gd" id="10_hpbar"]
 [ext_resource type="Script" uid="uid://c6cgctvgje38y" path="res://lib/KAsR-03.gd" id="6_csghw"]
 [ext_resource type="Script" uid="uid://blohsnw2wnj5q" path="res://lib/trail.gd" id="6_trail"]
 [ext_resource type="Script" uid="uid://dnchdbirnuekq" path="res://lib/KAsR-04.gd" id="7_kasr04"]
 [ext_resource type="Script" uid="uid://cppcvs8pcwrt0" path="res://lib/Christ.gd" id="9_eldoa"]
+[ext_resource type="Script" uid="uid://ce22u3hbd8i0m" path="res://lib/player_hp_bar.gd" id="10_hpbar"]
+[ext_resource type="Script" uid="uid://dnux5snvnld05" path="res://lib/game_over_screen.gd" id="11_gameover"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_ground"]
 size = Vector2(2048, 64)
@@ -33,8 +34,8 @@ size = Vector2(56, 72)
 layout_mode = 3
 anchors_preset = 15
 script = ExtResource("2_testlevel")
-show_debug = true
-log_hit_area_events = true
+show_debug = false
+log_hit_area_events = false
 hud_entities = Array[NodePath]([NodePath("Judas"), NodePath("KAsR-03")])
 
 [node name="Background" type="Sprite2D" parent="." index="0" unique_id=1012367633]
@@ -130,9 +131,7 @@ offset_bottom = -3.0
 grow_vertical = 0
 script = ExtResource("5_hud")
 
-[node name="HpBar" type="ProgressBar" parent="HUD" index="1" unique_id=2200000001]
-anchor_right = 0.0
-anchor_bottom = 0.0
+[node name="HpBar" type="ProgressBar" parent="HUD" index="1" unique_id=666847990]
 offset_left = 8.0
 offset_top = 8.0
 offset_right = 208.0
@@ -187,3 +186,40 @@ uv = PackedVector2Array(-104, 0, -56, 0, -56, -80, -104.00003, -80)
 [node name="CollisionShape2D" type="CollisionShape2D" parent="StaticBody2D3" index="1" unique_id=1953302157]
 scale = Vector2(3, 14)
 shape = SubResource("RectangleShape2D_eldoa")
+
+[node name="GameOverScreen" type="CanvasLayer" parent="." index="11" unique_id=1993211463]
+script = ExtResource("11_gameover")
+
+[node name="Overlay" type="ColorRect" parent="GameOverScreen" index="0" unique_id=-1994967294]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+color = Color(0, 0, 0, 0)
+
+[node name="Panel" type="PanelContainer" parent="GameOverScreen" index="1" unique_id=-1994967293]
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -160.0
+offset_top = -110.0
+offset_right = 160.0
+offset_bottom = 110.0
+
+[node name="VBox" type="VBoxContainer" parent="GameOverScreen/Panel" index="0" unique_id=-1994967292]
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="Title" type="Label" parent="GameOverScreen/Panel/VBox" index="0" unique_id=-1994967291]
+layout_mode = 2
+text = "模拟中断"
+horizontal_alignment = 1
+
+[node name="BtnRestart" type="Button" parent="GameOverScreen/Panel/VBox" index="1" unique_id=-1994967290]
+layout_mode = 2
+text = "重新进行此模拟阶段"
+
+[node name="BtnQuit" type="Button" parent="GameOverScreen/Panel/VBox" index="2" unique_id=-1994967289]
+layout_mode = 2
+text = "暂停模拟"
