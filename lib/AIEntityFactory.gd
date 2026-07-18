@@ -107,6 +107,8 @@ static func _build_state(cfg: Dictionary) -> AIState:
 		return null
 
 	var state: AIState = script.new()
+	# 通用字段：所有 state 类型均支持
+	state.allow_attack = bool(cfg.get("allow_attack", true))
 	match type:
 		"patrol":
 			(state as PatrolState).patrol_range     = float(cfg.get("patrol_range",     200.0))

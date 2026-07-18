@@ -14,6 +14,10 @@ extends Resource
 # 接口方法（虚方法，子类按需 override）
 # ══════════════════════════════════════════════════════════════
 
+## 该状态激活时是否允许攻击行为。默认 true，向后兼容。
+## 由 AIEntityFactory 从 JSON "allow_attack" 字段注入。
+var allow_attack: bool = true
+
 ## 返回本帧水平移动方向（-1.0 / 0.0 / +1.0）。
 ## host_position：宿主当前世界坐标。
 func get_dir(_host_position: Vector2) -> float:

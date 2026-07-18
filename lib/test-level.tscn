@@ -12,6 +12,7 @@
 [ext_resource type="Script" uid="uid://cppcvs8pcwrt0" path="res://lib/Christ.gd" id="9_eldoa"]
 [ext_resource type="Script" uid="uid://ce22u3hbd8i0m" path="res://lib/player_hp_bar.gd" id="10_hpbar"]
 [ext_resource type="Script" uid="uid://dnux5snvnld05" path="res://lib/game_over_screen.gd" id="11_gameover"]
+[ext_resource type="Script" path="res://lib/pause_menu.gd" id="12_pause"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_ground"]
 size = Vector2(2048, 64)
@@ -34,9 +35,9 @@ size = Vector2(56, 72)
 layout_mode = 3
 anchors_preset = 15
 script = ExtResource("2_testlevel")
-show_debug = false
-log_hit_area_events = false
-hud_entities = Array[NodePath]([NodePath("Judas"), NodePath("KAsR-03")])
+show_debug = true
+log_hit_area_events = true
+hud_entities = Array[NodePath]([NodePath("Judas"), NodePath("KAsR-04")])
 
 [node name="Background" type="Sprite2D" parent="." index="0" unique_id=1012367633]
 visible = false
@@ -72,6 +73,7 @@ floor_snap_length = 6.0
 script = ExtResource("3_player")
 weapon_id = "sword"
 config_path = "res://data/entities/player-controled-roles/Judas.json"
+hud_stats_fields = Array[String](["hp", "atk", "def", "spd_x", "spd_y", "stamina"])
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="Judas" index="0" unique_id=1195874621]
 shape = SubResource("RectangleShape2D_player")
@@ -83,7 +85,7 @@ polygon = PackedVector2Array(-16, -32, 16, -32, 16, 32, -16, 32)
 [node name="Trail" type="Node2D" parent="Judas" index="2" unique_id=-1994967295]
 script = ExtResource("6_trail")
 
-[node name="KAsR-03" type="CharacterBody2D" parent="." index="3" unique_id=2100000001]
+[node name="KAsR-03A" type="CharacterBody2D" parent="." index="3" unique_id=2100000001]
 position = Vector2(900, 236)
 collision_layer = 2
 collision_mask = 11
@@ -91,14 +93,29 @@ script = ExtResource("6_csghw")
 target_path = NodePath("../Judas")
 config_path = "res://data/entities/enemies/KAsR-03.json"
 
-[node name="CollisionShape2D" type="CollisionShape2D" parent="KAsR-03" index="0" unique_id=2100000002]
+[node name="CollisionShape2D" type="CollisionShape2D" parent="KAsR-03A" index="0" unique_id=2100000002]
 shape = SubResource("RectangleShape2D_enemy")
 
-[node name="Polygon2D" type="Polygon2D" parent="KAsR-03" index="1" unique_id=2100000003]
+[node name="Polygon2D" type="Polygon2D" parent="KAsR-03A" index="1" unique_id=2100000003]
 color = Color(0.85, 0.15, 0.15, 1)
 polygon = PackedVector2Array(-24, -32, 24, -32, 24, 32, -24, 32)
 
-[node name="KAsR-04" type="CharacterBody2D" parent="." index="4" unique_id=2100000020]
+[node name="KAsR-03B" type="CharacterBody2D" parent="." index="4" unique_id=1802614517]
+position = Vector2(1200, 236)
+collision_layer = 2
+collision_mask = 11
+script = ExtResource("6_csghw")
+target_path = NodePath("../Judas")
+config_path = "res://data/entities/enemies/KAsR-03.json"
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="KAsR-03B" index="0" unique_id=2021423410]
+shape = SubResource("RectangleShape2D_enemy")
+
+[node name="Polygon2D" type="Polygon2D" parent="KAsR-03B" index="1" unique_id=254445705]
+color = Color(0.85, 0.15, 0.15, 1)
+polygon = PackedVector2Array(-24, -32, 24, -32, 24, 32, -24, 32)
+
+[node name="KAsR-04" type="CharacterBody2D" parent="." index="5" unique_id=2100000020]
 position = Vector2(-600, 236)
 collision_layer = 2
 collision_mask = 11
@@ -113,12 +130,12 @@ shape = SubResource("RectangleShape2D_enemy2")
 color = Color(0.7, 0.2, 0.9, 1)
 polygon = PackedVector2Array(-28, -36, 28, -36, 28, 36, -28, 36)
 
-[node name="CharacterBody2D" type="CharacterBody2D" parent="." index="5" unique_id=672529553]
+[node name="CharacterBody2D" type="CharacterBody2D" parent="." index="6" unique_id=672529553]
 script = ExtResource("9_eldoa")
 
-[node name="Camera2D" type="Camera2D" parent="." index="6" unique_id=1071022451]
+[node name="Camera2D" type="Camera2D" parent="." index="7" unique_id=1071022451]
 
-[node name="HUD" type="CanvasLayer" parent="." index="7" unique_id=-2094967295]
+[node name="HUD" type="CanvasLayer" parent="." index="8" unique_id=-2094967295]
 
 [node name="StatsLabel" type="Label" parent="HUD" index="0" unique_id=-2094967294]
 anchors_preset = 2
@@ -139,7 +156,7 @@ offset_bottom = 28.0
 script = ExtResource("10_hpbar")
 player_path = NodePath("../../Judas")
 
-[node name="StaticBody2D" type="StaticBody2D" parent="." index="8" unique_id=1655878720]
+[node name="StaticBody2D" type="StaticBody2D" parent="." index="9" unique_id=1655878720]
 position = Vector2(200, 200)
 rotation = 0.7853982
 scale = Vector2(0.99999994, 0.99999994)
@@ -155,7 +172,7 @@ uv = PackedVector2Array(-104, 0, -56, 0, -56, -80, -104.00003, -80)
 scale = Vector2(3, 14)
 shape = SubResource("RectangleShape2D_eldoa")
 
-[node name="StaticBody2D2" type="StaticBody2D" parent="." index="9" unique_id=1792797469]
+[node name="StaticBody2D2" type="StaticBody2D" parent="." index="10" unique_id=1792797469]
 position = Vector2(400, 150)
 rotation = 1.5707964
 scale = Vector2(0.99999994, 0.99999994)
@@ -171,7 +188,7 @@ uv = PackedVector2Array(-104, 0, -56, 0, -56, -80, -104.00003, -80)
 scale = Vector2(3, 15)
 shape = SubResource("RectangleShape2D_eldoa")
 
-[node name="StaticBody2D3" type="StaticBody2D" parent="." index="10" unique_id=2091582928]
+[node name="StaticBody2D3" type="StaticBody2D" parent="." index="11" unique_id=2091582928]
 position = Vector2(600, 200)
 rotation = -0.7853982
 scale = Vector2(0.9999998, 0.9999998)
@@ -187,7 +204,33 @@ uv = PackedVector2Array(-104, 0, -56, 0, -56, -80, -104.00003, -80)
 scale = Vector2(3, 14)
 shape = SubResource("RectangleShape2D_eldoa")
 
-[node name="GameOverScreen" type="CanvasLayer" parent="." index="11" unique_id=1993211463]
+[node name="PauseMenu" type="CanvasLayer" parent="." index="12" unique_id=2400000001]
+script = ExtResource("12_pause")
+
+[node name="Panel" type="PanelContainer" parent="PauseMenu" index="0" unique_id=2400000002]
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -140.0
+offset_top = -80.0
+offset_right = 140.0
+offset_bottom = 80.0
+
+[node name="VBox" type="VBoxContainer" parent="PauseMenu/Panel" index="0" unique_id=2400000003]
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="BtnResume" type="Button" parent="PauseMenu/Panel/VBox" index="0" unique_id=2400000004]
+layout_mode = 2
+text = "继续模拟"
+
+[node name="BtnQuit" type="Button" parent="PauseMenu/Panel/VBox" index="1" unique_id=2400000005]
+layout_mode = 2
+text = "暂停模拟"
+
+[node name="GameOverScreen" type="CanvasLayer" parent="." index="13" unique_id=1993211463]
 script = ExtResource("11_gameover")
 
 [node name="Overlay" type="ColorRect" parent="GameOverScreen" index="0" unique_id=-1994967294]

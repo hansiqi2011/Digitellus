@@ -29,9 +29,9 @@
             {
                 "type": "guard_chase",
                 "states": {
-                    "guard":   { "type": "guard", "guard_facing_right": false },
-                    "chase":   { "type": "chase" },
-                    "move_to": { "type": "move_to" }
+                    "guard":   { "type": "guard",   "guard_facing_right": false, "allow_attack": false },
+                    "chase":   { "type": "chase",   "allow_attack": true },
+                    "move_to": { "type": "move_to", "allow_attack": false }
                 },
                 "transitions": [
                     { "type": "hit",      "from": "guard",   "to": "chase" },
@@ -45,7 +45,7 @@
             {
                 "type": "melee_attack",
                 "states": {
-                    "melee": { "type": "melee", "attack_range": 100.0, "attack_cooldown": 2.0 }
+                    "melee": { "type": "melee", "attack_range": 100.0, "attack_cooldown": 1.5 }
                 }
             }
         ]

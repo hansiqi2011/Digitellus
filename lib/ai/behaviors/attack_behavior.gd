@@ -33,8 +33,18 @@ func tick_physics(delta: float) -> void:
 		return
 	var pos := _entity.global_position
 	attack_state.tick(delta, pos)
-	if attack_state.get_wants_attack(pos):
+	if attack_state.get_wants_attack(pos) and _is_attack_allowed():
 		_entity.do_attack()
+
+## 按类型遍历兄弟节点找 MovementBehaviorBase，读取当前状态的 allow_attack。
+## 找不到移动状态机时默认允许攻击（向后兼容）。
+func _is_attack_allowed() -> bool:
+	for sibling in _entity.get_children():
+		if sibling is MovementBehaviorBase:
+			var cur := (sibling as MovementBehaviorBase)._current_state
+			if cur != null:
+				return cur.allow_attack
+	return true
 
 # ══════════════════════════════════════════════════════════════
 # 供外部读取的状态（HUD、debug 等）

@@ -28,6 +28,7 @@ const CAM_OFFSET_Y := -100.0
 @onready var tile_b: StaticBody2D = $InfiniteGround/TileB
 @onready var hud: Label = $HUD/StatsLabel
 @onready var background: Sprite2D = $Background
+@onready var pause_menu = $PauseMenu
 
 func _ready() -> void:
 	_apply_debug(show_debug)
@@ -46,6 +47,10 @@ func _apply_debug(enabled: bool) -> void:
 	for node in get_children():
 		if node is Enemy:
 			(node as Enemy).show_movement_debug = enabled
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.is_action_pressed("ui_cancel") and not event.echo:
+		pause_menu.toggle()
 
 func _process(_delta: float) -> void:
 	# 摄像机水平跟随玩家，Y 轴锁定为玩家头顶固定偏移（不随跳跃抖动）

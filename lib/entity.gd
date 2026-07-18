@@ -284,9 +284,12 @@ func _on_hit_area_body_exited_log(body: Node2D) -> void:
 ## amount：原始伤害值（防御减免留待后续实现）。
 ## source_weapon：来源武器节点，供未来特殊效果使用（如燃烧、减速等）。
 func take_damage(amount: int, _source_weapon: Weapon = null) -> void:
+	if not is_alive:
+		return
 	hp = max(hp - amount, 0)
 	if hp == 0:
 		is_alive = false
+		process_mode = Node.PROCESS_MODE_DISABLED
 	hit_received.emit(_source_weapon)
 	_play_hit_flash()
 

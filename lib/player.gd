@@ -73,7 +73,8 @@ func _ready() -> void:
 		if _weapon != null:
 			_weapon.name = "Weapon"
 			add_child(_weapon)
-			# 用武器的实际范围修正 HitArea 形状，消除启动时半径与攻击时不一致的问题
+			# 同步 Entity.attack_range，确保 facing_right 切换时偏移与武器范围一致
+			attack_range = _weapon.attack_range
 			activate_hit_area(_weapon.attack_range)
 			_hit_area.monitoring = false  # 修正后立即关闭，不实际触发命中
 
@@ -233,11 +234,7 @@ func take_damage(amount: int, _source_weapon: Weapon = null) -> void:
 
 func _on_player_died() -> void:
 	print("[Judas] died — Game Over")
-	# 找到场景中的 GameOverScreen 并触发（由其自行处理暂停和暗屏渐变）
-	var screen := get_tree().get_first_node_in_group("game_over_screen")
-	if screen == null:
-		screen = get_node_or_null("/root/" + get_tree().current_scene.name + "/GameOverScreen")
+	var screen := get_node_or_null("/root/" + get_tree().current_scene.name + "/GameOverScreen")
 	if screen != null and screen.has_method("show_game_over"):
 		screen.show_game_over(get_tree().current_scene.scene_file_path)
-	else:
-		get_tree().paused = true  # 回退：无 GameOverScreen 时直接暂停
+	get_tree().paused = true

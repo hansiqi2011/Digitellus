@@ -1,6 +1,6 @@
 {
     "weapon_type": "sword",
-    "name": "基础剑",
+    "name": "剑",
     "damage": 20,
     "range": 80.0,
     "cooldown": 0.3,
