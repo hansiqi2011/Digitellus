@@ -41,9 +41,8 @@ func _ready() -> void:
 			hud.register_entity(node as Entity)
 
 func _apply_debug(enabled: bool) -> void:
-	# HitArea / CollisionShape2D 的显示由引擎全局 hint 控制
-	get_tree().debug_collisions_hint = enabled
 	# 敌人 AI 行为图形由各 Enemy 节点的 show_movement_debug 控制
+	# 攻击范围圆由 Entity._draw() 手绘，无需 debug_collisions_hint
 	for node in get_children():
 		if node is Enemy:
 			(node as Enemy).show_movement_debug = enabled

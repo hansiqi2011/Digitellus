@@ -94,8 +94,11 @@ func try_attack() -> void:
 		if child is AttackBehavior:
 			attack_range = (child as AttackBehavior).get_attack_range()
 			break
-	print("[%s] attack" % name)
 	super.try_attack()
+
+func _on_hit(body: Node2D) -> void:
+	print("[%s] attack → hit [%s]" % [name, body.name])
+	super._on_hit(body)
 
 # ══════════════════════════════════════════════════════════════
 # PHYSICS LOOP

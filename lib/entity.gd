@@ -74,7 +74,8 @@ var facing_right: bool = true :
 		if facing_right == value:
 			return
 		facing_right = value
-		_update_hit_area_position()
+		if _attack_debug_node != null:
+			_attack_debug_node.queue_redraw()
 
 # ── 运动 ──────────────────────────────────────────────────────
 ## 当前帧水平输入方向（-1 / 0 / +1），由子类的 _physics_process 写入，
@@ -95,6 +96,8 @@ var attack: int = 10
 var defense: int = 5
 var attack_range: float = 40.0
 var attack_cooldown: float = 0.5
+## 扇形攻击的张角（弧度）。PI = 180°（半圆），TAU = 360°（全圆）。
+var attack_angle: float = PI
 
 ## 当前移动状态是否允许攻击，由 MovementBehaviorBase._switch_to() 维护。
 var allow_attack: bool = true
@@ -106,16 +109,13 @@ var _attack_cooldown_timer: float = 0.0
 ## 由场景脚本（test-level.gd）统一控制。
 static var hit_area_log_enabled: bool = false
 
-## HitArea 命中窗口剩余物理帧数。> 0 时保持 monitoring=true，归零时关闭。
-var _hit_area_active_frames: int = 0
-
-## HitArea 扫描的碰撞层掩码。
-## 默认 1（layer 1 = player），即敌人 HitArea 只打玩家。
+## 攻击判定扫描的碰撞层掩码。
+## 默认 1（layer 1 = player），即敌人只打玩家。
 ## Player 在 _ready() 中覆写为 2（layer 2 = enemy），只打敌人。
-## 层分配：layer 1 = player，layer 2 = enemy，layer 3 已废弃（原 hurtbox），layer 4 = ground。
 var hit_area_mask: int = 1  # layer 1 = player
 
-var _hit_area: Area2D
+## 攻击判定形状（复用，避免每次攻击都 new）。
+var _attack_shape: CircleShape2D = CircleShape2D.new()
 
 # ── 重力（从项目设置读取，子类可覆盖）────────────────────────
 var _gravity: float = ProjectSettings.get_setting("physics/2d/default_gravity")
@@ -124,50 +124,43 @@ var _gravity: float = ProjectSettings.get_setting("physics/2d/default_gravity")
 # LIFECYCLE
 # ══════════════════════════════════════════════════════════════
 
-func _setup_hit_area() -> void:
-	_hit_area = Area2D.new()
-	_hit_area.name = "HitArea"
-	# 不作为被检测目标，只主动扫描 hurtbox 层（layer 3）
-	_hit_area.collision_layer = 0
-	_hit_area.collision_mask  = hit_area_mask
-	# 平时关闭监测，仅在 do_attack() 期间短暂开启
-	_hit_area.monitoring = false
-
-	var shape := CircleShape2D.new()
-	shape.radius = attack_range
-
-	var col := CollisionShape2D.new()
-	col.shape = shape
-	_hit_area.add_child(col)
-	add_child(_hit_area)
-
-	# 初始颜色与动态渐变系统的静止值一致，避免首帧闪烁
-	col.debug_color = Color(1.0, 0.0, 0.0, _HIT_AREA_ALPHA_IDLE)
-
-	# 连接 body_entered / body_exited 信号
-	_hit_area.body_entered.connect(_on_hit_area_body_entered)
-	_hit_area.body_entered.connect(_on_hit_area_body_entered_log)
-	_hit_area.body_exited.connect(_on_hit_area_body_exited_log)
-
-	# 初始位置随朝向偏移
-	_update_hit_area_position()
-
 func _ready() -> void:
 	hp = MAX_HP
-	_setup_hit_area()
+	_attack_shape.radius = attack_range
+	_setup_attack_debug_draw()
 
 func _process(_delta: float) -> void:
-	_update_hit_area_debug_color()
+	if _attack_debug_node != null:
+		_attack_debug_node.queue_redraw()
 
-func _update_hit_area_debug_color() -> void:
-	if _hit_area == null:
-		return
-	var col := _hit_area.get_child(0) as CollisionShape2D
-	if col == null:
-		return
-	var t := get_attack_cooldown_progress()  # 0.0 = 刚攻击，1.0 = 冷却结束
-	var alpha := lerpf(_HIT_AREA_ALPHA_ACTIVE, _HIT_AREA_ALPHA_IDLE, t)
-	col.debug_color = Color(1.0, 0.0, 0.0, alpha)
+## 攻击范围 debug 绘制节点，内部管理，不污染子类的 _draw()。
+var _attack_debug_node: Node2D = null
+
+func _setup_attack_debug_draw() -> void:
+	_attack_debug_node = Node2D.new()
+	_attack_debug_node.name = "_AttackDebug"
+	_attack_debug_node.draw.connect(_draw_attack_range)
+	add_child(_attack_debug_node)
+
+func _draw_attack_range() -> void:
+	var t         := get_attack_cooldown_progress()
+	var alpha     := lerpf(_HIT_AREA_ALPHA_ACTIVE, _HIT_AREA_ALPHA_IDLE, t)
+	var fill      := Color(1.0, 0.0, 0.0, alpha)
+	var rim       := Color(1.0, 0.0, 0.0, 0.9)
+	var base_angle := 0.0 if facing_right else PI
+	var half      := attack_angle * 0.5
+	var arc_from  := base_angle - half
+	var arc_to    := base_angle + half
+	var pts := PackedVector2Array()
+	pts.append(Vector2.ZERO)
+	var steps := 32
+	for i in range(steps + 1):
+		var a := lerpf(arc_from, arc_to, float(i) / float(steps))
+		pts.append(Vector2(cos(a), sin(a)) * attack_range)
+	_attack_debug_node.draw_colored_polygon(pts, fill)
+	_attack_debug_node.draw_arc(Vector2.ZERO, attack_range, arc_from, arc_to, steps, rim, 1.5)
+	_attack_debug_node.draw_line(Vector2.ZERO, Vector2(cos(arc_from), sin(arc_from)) * attack_range, rim, 1.5)
+	_attack_debug_node.draw_line(Vector2.ZERO, Vector2(cos(arc_to),   sin(arc_to))   * attack_range, rim, 1.5)
 
 # ══════════════════════════════════════════════════════════════
 # PHYSICS LOOP
@@ -180,12 +173,6 @@ func _physics_process(delta: float) -> void:
 	# 攻击冷却倒计时
 	if _attack_cooldown_timer > 0.0:
 		_attack_cooldown_timer -= delta
-	# HitArea 命中窗口倒计时：保证至少跨越一个完整物理步后才关闭 monitoring
-	if _hit_area_active_frames > 0:
-		_hit_area_active_frames -= 1
-		if _hit_area_active_frames == 0 and _hit_area != null:
-			_hit_area.monitoring = false
-
 	# 统一积分：将本帧各 do_...() 写入的加速度分量合并到 velocity
 	velocity += acceleration * delta
 	move_and_slide()
@@ -244,62 +231,51 @@ func do_horizontal_move(delta: float) -> void:
 		else:
 			velocity.x = clamp(velocity.x, min(takeoff_vel_x, 0.0), _current_speed)
 
-## 更新 HitArea 位置，使其随 facing_right 偏移到正确一侧。
-## 偏移量使用传入的 range，不依赖 attack_range 字段，避免运行时改写导致偏移突变。
-func _update_hit_area_position(range: float = attack_range) -> void:
-	if _hit_area == null:
-		return
-	var offset_x := range if facing_right else -range
-	_hit_area.position = Vector2(offset_x, 0.0)
-
-## 直接激活 HitArea，保持 2 个物理帧后关闭，确保 body_entered 信号在窗口内触发。
-## range：本次攻击的范围半径，同时更新圆形大小和偏移位置。
-## 不写入 attack_range 字段，保持其作为初始化静态值不被运行时污染。
-func activate_hit_area(range: float = attack_range) -> void:
-	if _hit_area == null:
-		return
-	# 更新圆形半径
-	var col := _hit_area.get_child(0) as CollisionShape2D
-	if col != null and col.shape is CircleShape2D:
-		(col.shape as CircleShape2D).radius = range
-	_update_hit_area_position(range)
-	_hit_area.monitoring = true
-	# 用物理帧计数器控制关闭时机，避免 create_timer 的 idle 帧时序问题
-	_hit_area_active_frames = 2
-
-## 统一攻击入口。包含所有检查：冷却、allow_attack、激活 HitArea、重置冷却。
-## behavior 和玩家输入均通过此方法发起攻击。
-## 子类可 override 以注入额外逻辑（如玩家的武器伤害计算）。
+## 统一攻击入口：同步形状查询，无时序问题。
+## 检查冷却和 allow_attack，执行 intersect_shape 判定，处理命中，重置冷却。
+## 子类可 override 以注入额外逻辑。
 func try_attack() -> void:
 	if _attack_cooldown_timer > 0.0:
 		return
 	if not allow_attack:
 		return
-	activate_hit_area(attack_range)
+	_attack_shape.radius = attack_range
+	# 扇形以实体自身为顶点，圆形查询作为包围盒
+	var query := PhysicsShapeQueryParameters2D.new()
+	query.shape          = _attack_shape
+	query.transform      = Transform2D(0.0, global_position)
+	query.collision_mask = hit_area_mask
+	query.exclude        = [get_rid()]
+	var hits := get_world_2d().direct_space_state.intersect_shape(query)
+	var facing_dir := Vector2.RIGHT if facing_right else Vector2.LEFT
+	var half_angle := attack_angle * 0.5
+	for hit in hits:
+		var body := hit["collider"] as Node2D
+		if body == null:
+			continue
+		# 角度过滤：目标必须在朝向方向的 ±half_angle 扇形内
+		var to_target := (body.global_position - global_position)
+		if to_target.length_squared() > 0.0:
+			var angle := facing_dir.angle_to(to_target.normalized())
+			if abs(angle) > half_angle:
+				continue
+		_on_hit(body)
 	_attack_cooldown_timer = attack_cooldown
+
+## 命中回调虚方法（A1 模式）。基类默认直接用 attack 属性造成伤害。
+## Player override 以转发给 Weapon.on_hit()。
+func _on_hit(body: Node2D) -> void:
+	if body is Entity:
+		(body as Entity).take_damage(attack, null)
 
 ## 保留向后兼容，直接调 try_attack()。
 func do_attack() -> void:
 	try_attack()
 
-## HitArea body_entered 虚方法（A1 模式）。
-## 基类默认实现：直接用 attack 属性造成伤害。
-## Player 覆写此方法，将命中转发给 Weapon.on_hit() 以使用武器伤害和特殊效果。
-func _on_hit_area_body_entered(body: Node2D) -> void:
-	if body == self:  # 方案 B：保险过滤，防止自身误触发
-		return
-	if body is Entity:
-		(body as Entity).take_damage(attack, null)
-
-## HitArea 进入事件日志（由场景的 log_hit_area_events 控制是否输出）。
-func _on_hit_area_body_entered_log(body: Node2D) -> void:
+## 命中事件日志。
+func _log_hit(body: Node2D) -> void:
 	if Entity.hit_area_log_enabled:
-		print("[HitArea] [%s] body_entered: %s  (monitoring=%s)" % [name, body.name, _hit_area.monitoring])
-
-## HitArea 离开事件日志。
-func _on_hit_area_body_exited_log(body: Node2D) -> void:
-	if Entity.hit_area_log_enabled:
-		print("[HitArea] [%s] body_exited:  %s" % [name, body.name])
+		print("[Hit] [%s] → %s" % [name, body.name])
 
 ## 受击接口。由武器的 on_hit() 调用。
 ## amount：原始伤害值（防御减免留待后续实现）。

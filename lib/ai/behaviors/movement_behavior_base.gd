@@ -75,6 +75,9 @@ func _on_setup(cfg: Dictionary) -> void:
 	for t in transitions:
 		t.init(target_node)
 	_on_movement_setup(target_node, origin_x)
+	# 初始状态的 allow_attack 在此同步，弥补 _ready() 时 _entity 为 null 的问题
+	if _entity != null and _current_state != null:
+		_entity.allow_attack = _current_state.allow_attack
 
 ## 子类 override：行为包专属的注入逻辑。
 func _on_movement_setup(_target_node: Node2D, _origin_x: float) -> void:

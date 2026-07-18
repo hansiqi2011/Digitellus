@@ -47,8 +47,8 @@ var _weapon: Weapon = null
 # ══════════════════════════════════════════════════════════════
 
 func _ready() -> void:
-	# Player 的 HitArea 扫描 enemy 层（layer 2 = 2），在 super._ready() 创建 HitArea 前设置
-	hit_area_mask = 2  # layer 2 = enemy
+	# Player 攻击扫描 enemy 层（layer 2）
+	hit_area_mask = 2
 
 	# 通过 EntityFactory 加载并应用 JSON 配置（含体力参数和运动模式）
 	var path := config_path if config_path != "" else DEFAULT_CONFIG_PATH
@@ -73,11 +73,10 @@ func _ready() -> void:
 		if _weapon != null:
 			_weapon.name = "Weapon"
 			add_child(_weapon)
-			# 将武器配置同步到 Entity，初始化 HitArea 大小和冷却
+			# 将武器配置同步到 Entity
 			attack_range    = _weapon.attack_range
 			attack_cooldown = _weapon.attack_cooldown
-			activate_hit_area(_weapon.attack_range)
-			_hit_area.monitoring = false  # 修正后立即关闭，不实际触发命中
+			_attack_shape.radius = _weapon.attack_range
 
 	print("player.gd ready")
 
@@ -195,13 +194,10 @@ func try_attack() -> void:
 	attack_cooldown = _weapon.attack_cooldown
 	# 记录挥击速度供 on_hit() 使用（Lance 速度加成）
 	_weapon._swing_velocity = velocity
-	print("[Judas] attack")
 	super.try_attack()
 
-## A1 命中回调 override：命中时调用 Weapon.on_hit()，若无武器则用基础伤害。
-func _on_hit_area_body_entered(body: Node2D) -> void:
-	if body == self:
-		return
+## 命中回调 override：调用 Weapon.on_hit()，若无武器则用基础伤害。
+func _on_hit(body: Node2D) -> void:
 	if not body is Entity:
 		return
 	var dealt: int
@@ -211,6 +207,7 @@ func _on_hit_area_body_entered(body: Node2D) -> void:
 		dealt = attack
 		(body as Entity).take_damage(dealt, null)
 	print("[%s] hit [%s] for %d damage" % [name, body.name, dealt])
+	_log_hit(body)
 
 # ══════════════════════════════════════════════════════════════
 # DEBUG HUD
