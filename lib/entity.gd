@@ -341,7 +341,7 @@ func get_attack_cooldown_progress() -> float:
 ## 遍历 hud_stats_fields，调用 _format_hud_field() 格式化每一行。
 ## label_name：显示在标题行的名称，默认使用节点名。
 func get_hud_stats(label_name: String = "") -> String:
-	var name_str: String = label_name if label_name != "" else name
+	var name_str: String = label_name if label_name != "" else str(name)
 	var lines: Array[String] = ["[ %s ]" % name_str]
 	for field in hud_stats_fields:
 		var line := _format_hud_field(field)
@@ -432,6 +432,7 @@ func _apply_config(data: Dictionary) -> void:
 	if combat.has("attack"):       attack       = int(combat["attack"])
 	if combat.has("defense"):      defense      = int(combat["defense"])
 	if combat.has("attack_range"): attack_range = float(combat["attack_range"])
+	if combat.has("attack_angle"): attack_angle = _parse_angle(combat["attack_angle"])
 
 	# ── movement ───────────────────────────────────────────────
 	var mov: Dictionary = data.get("movement", {})
@@ -459,3 +460,24 @@ func _apply_config(data: Dictionary) -> void:
 
 	# ── 初始化运行时状态 ───────────────────────────────────────
 	hp = MAX_HP
+
+## 将角度字段值（数字或含 PI/TAU 的表达式字符串）解析为弧度 float。
+## 支持：纯数字、以及包含 PI 或 TAU 的简单四则运算表达式。
+## 例："PI"、"PI / 6"、"PI * 2"、"TAU / 3"、"PI / 2 + PI / 6" 均合法。
+static func _parse_angle(val) -> float:
+	if val is float or val is int:
+		return float(val)
+	# 将 PI/TAU 字符串替换为数值，再用 Expression 求值
+	var expr_str: String = str(val)
+	expr_str = expr_str.replace("TAU", str(TAU))
+	expr_str = expr_str.replace("PI",  str(PI))
+	var expr := Expression.new()
+	var err := expr.parse(expr_str)
+	if err != OK:
+		push_warning("Entity._parse_angle: cannot parse '%s', using PI" % val)
+		return PI
+	var result = expr.execute([], null)
+	if expr.has_execute_failed():
+		push_warning("Entity._parse_angle: cannot evaluate '%s', using PI" % val)
+		return PI
+	return float(result)

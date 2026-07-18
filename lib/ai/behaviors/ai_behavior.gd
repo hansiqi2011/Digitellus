@@ -42,5 +42,5 @@ func _on_setup(_cfg: Dictionary) -> void:
 	pass
 
 ## Debug 绘制（由宿主 _draw() 调用）。子类按需 override。
-func draw_debug(canvas: CanvasItem, host_position: Vector2) -> void:
+func draw_debug(_canvas: CanvasItem, _host_position: Vector2) -> void:
 	pass

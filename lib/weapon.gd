@@ -24,6 +24,9 @@ var attack_range: float = 80.0
 ## 两次攻击之间的最短间隔（s）。
 var attack_cooldown: float = 0.5
 
+## 扇形攻击张角（弧度）。默认 PI（180°）。
+var attack_angle: float = PI
+
 ## 重量类型："light"（轻型）/ "heavy"（重型）。
 var weight: String = "light"
 
@@ -34,9 +37,9 @@ var edge_type: String = "sharp"
 # 运行时状态
 # ══════════════════════════════════════════════════════════════
 
-## 挥击瞬间宿主的速度（px/s），由 Player.try_attack() 写入，供 on_hit() 读取。
-## 子类特殊效果（如速度加成伤害）通过此字段获取冲击速度。
-var _swing_velocity: Vector2 = Vector2.ZERO
+## 挥击瞬间宿主的速度（px/s），由 Player.try_attack() 写入，供子类 on_hit() 读取。
+## Lance 等子类通过此字段获取冲击速度，基类 on_hit() 不使用此字段。
+var swing_velocity: Vector2 = Vector2.ZERO
 
 # ══════════════════════════════════════════════════════════════
 # Debug Draw 颜色
@@ -66,7 +69,8 @@ func _apply_config(data: Dictionary) -> void:
 	if data.has("damage"): damage = int(data["damage"])
 	if data.has("range"): attack_range = float(data["range"])
 	if data.has("cooldown"): attack_cooldown = float(data["cooldown"])
-	if data.has("weight"): weight = str(data["weight"])
-	if data.has("edge_type"): edge_type = str(data["edge_type"])
+	if data.has("weight"):        weight       = str(data["weight"])
+	if data.has("edge_type"):     edge_type    = str(data["edge_type"])
+	if data.has("attack_angle"):  attack_angle = Entity._parse_angle(data["attack_angle"])
 
 

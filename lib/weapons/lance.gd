@@ -4,11 +4,11 @@ extends Weapon
 ## 骑枪。
 ## 特殊效果：速度（velocity 的模）越快，命中伤害越大。
 ##
-## 最终伤害 = damage + floor(speed * speed_damage_scale)
-## 其中 speed = _swing_velocity.length()，在挥击瞬间由宿主传入。
+## 最终伤害 = damage + floor(speed * data_speed_damage_scale)
+## 其中 speed = swing_velocity.length()，在挥击瞬间由宿主传入。
 ##
-## 配置参数 speed_damage_scale 从 JSON 读取：
-##   speed_damage_scale: 每单位速度（px/s）贡献的额外伤害系数。
+## 配置参数 data_speed_damage_scale 从 JSON 读取：
+##   data_speed_damage_scale: 每单位速度（px/s）贡献的额外伤害系数。
 ##   例：speed=400, scale=0.05 → 额外伤害 20，总伤害 = damage + 20。
 
 # ══════════════════════════════════════════════════════════════
@@ -16,7 +16,7 @@ extends Weapon
 # ══════════════════════════════════════════════════════════════
 
 ## 速度伤害系数：每 px/s 速度贡献的额外伤害。
-var speed_damage_scale: float = 0.05
+var data_speed_damage_scale: float = 0.05
 
 # ══════════════════════════════════════════════════════════════
 # 特殊效果实现
@@ -24,9 +24,9 @@ var speed_damage_scale: float = 0.05
 
 ## override：根据挥击瞬间速度计算最终伤害，返回实际伤害值。
 func on_hit(target: Entity) -> int:
-	var speed        := _swing_velocity.length()
-	var bonus_damage := int(speed * speed_damage_scale)
-	var final_damage := damage + bonus_damage
+	var v: Vector2     = swing_velocity
+	var bonus_damage   := int(v.length() * data_speed_damage_scale)
+	var final_damage   := damage + bonus_damage
 	target.take_damage(final_damage, self)
 	return final_damage
 
@@ -36,5 +36,5 @@ func on_hit(target: Entity) -> int:
 
 func _apply_config(data: Dictionary) -> void:
 	super._apply_config(data)
-	if data.has("speed_damage_scale"):
-		speed_damage_scale = float(data["speed_damage_scale"])
+	if data.has("data_speed_damage_scale"):
+		data_speed_damage_scale = float(data["data_speed_damage_scale"])

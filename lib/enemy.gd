@@ -66,7 +66,8 @@ func _ready() -> void:
 					ai_mode = (child as MovementBehaviorBase).get_current_behavior_name()
 			# 连接受击信号
 			if child.has_method("on_hit_received"):
-				hit_received.connect(func(_src): (child as AIBehavior).on_hit_received() if child.has_method("on_hit_received") else null)
+				var b := child as AIBehavior
+				hit_received.connect(func(_src): b.on_hit_received())
 
 # ══════════════════════════════════════════════════════════════
 # DEBUG DRAW

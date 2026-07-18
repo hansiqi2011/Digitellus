@@ -35,7 +35,7 @@ func _on_setup(cfg: Dictionary) -> void:
 # ══════════════════════════════════════════════════════════════
 
 ## 由 Enemy._physics_process() 在物理积分前显式调用，确保时序正确。
-func tick_physics(delta: float) -> void:
+func tick_physics(_delta: float) -> void:
 	if attack_state == null or _entity == null:
 		return
 	var pos := _entity.global_position

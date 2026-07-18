@@ -3,8 +3,9 @@
     "name": "骑枪",
     "damage": 15,
     "range": 100.0,
+    "attack_angle": "PI / 6",
     "cooldown": 1.2,
     "weight": "heavy",
     "edge_type": "sharp",
-    "speed_damage_scale": 0.05
+    "data_speed_damage_scale": 0.05
 }

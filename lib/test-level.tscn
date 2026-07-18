@@ -12,7 +12,7 @@
 [ext_resource type="Script" uid="uid://cppcvs8pcwrt0" path="res://lib/Christ.gd" id="9_eldoa"]
 [ext_resource type="Script" uid="uid://ce22u3hbd8i0m" path="res://lib/player_hp_bar.gd" id="10_hpbar"]
 [ext_resource type="Script" uid="uid://dnux5snvnld05" path="res://lib/game_over_screen.gd" id="11_gameover"]
-[ext_resource type="Script" path="res://lib/pause_menu.gd" id="12_pause"]
+[ext_resource type="Script" uid="uid://lry0qtqy28d7" path="res://lib/pause_menu.gd" id="12_pause"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_ground"]
 size = Vector2(2048, 64)
@@ -204,10 +204,10 @@ uv = PackedVector2Array(-104, 0, -56, 0, -56, -80, -104.00003, -80)
 scale = Vector2(3, 14)
 shape = SubResource("RectangleShape2D_eldoa")
 
-[node name="PauseMenu" type="CanvasLayer" parent="." index="12" unique_id=2400000001]
+[node name="PauseMenu" type="CanvasLayer" parent="." index="12" unique_id=-1894967295]
 script = ExtResource("12_pause")
 
-[node name="Panel" type="PanelContainer" parent="PauseMenu" index="0" unique_id=2400000002]
+[node name="Panel" type="PanelContainer" parent="PauseMenu" index="0" unique_id=-1894967294]
 anchors_preset = 8
 anchor_left = 0.5
 anchor_top = 0.5
@@ -218,15 +218,15 @@ offset_top = -80.0
 offset_right = 140.0
 offset_bottom = 80.0
 
-[node name="VBox" type="VBoxContainer" parent="PauseMenu/Panel" index="0" unique_id=2400000003]
+[node name="VBox" type="VBoxContainer" parent="PauseMenu/Panel" index="0" unique_id=-1894967293]
 layout_mode = 2
 theme_override_constants/separation = 16
 
-[node name="BtnResume" type="Button" parent="PauseMenu/Panel/VBox" index="0" unique_id=2400000004]
+[node name="BtnResume" type="Button" parent="PauseMenu/Panel/VBox" index="0" unique_id=-1894967292]
 layout_mode = 2
 text = "继续模拟"
 
-[node name="BtnQuit" type="Button" parent="PauseMenu/Panel/VBox" index="1" unique_id=2400000005]
+[node name="BtnQuit" type="Button" parent="PauseMenu/Panel/VBox" index="1" unique_id=-1894967291]
 layout_mode = 2
 text = "暂停模拟"
 

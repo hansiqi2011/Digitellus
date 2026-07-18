@@ -76,6 +76,7 @@ func _ready() -> void:
 			# 将武器配置同步到 Entity
 			attack_range    = _weapon.attack_range
 			attack_cooldown = _weapon.attack_cooldown
+			attack_angle    = _weapon.attack_angle
 			_attack_shape.radius = _weapon.attack_range
 
 	print("player.gd ready")
@@ -190,10 +191,11 @@ func try_attack() -> void:
 	if _weapon == null:
 		return
 	# 将武器配置同步到 Entity，try_attack() 使用这些值
-	attack_range   = _weapon.attack_range
+	attack_range    = _weapon.attack_range
 	attack_cooldown = _weapon.attack_cooldown
+	attack_angle    = _weapon.attack_angle
 	# 记录挥击速度供 on_hit() 使用（Lance 速度加成）
-	_weapon._swing_velocity = velocity
+	_weapon.swing_velocity = velocity
 	super.try_attack()
 
 ## 命中回调 override：调用 Weapon.on_hit()，若无武器则用基础伤害。

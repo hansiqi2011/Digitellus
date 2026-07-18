@@ -33,9 +33,9 @@ func get_dir(host_position: Vector2) -> float:
 
 ## 绘制追击视线圆（以宿主为圆心，半径由行为包传入）。
 ## range：触发追击的距离阈值，由行为包从对应 DistanceTransition 读取后传入。
-func draw_chase_range(canvas: CanvasItem, range: float) -> void:
-	canvas.draw_circle(Vector2.ZERO, range, _COLOR_SIGHT)
-	canvas.draw_arc(Vector2.ZERO, range, 0.0, TAU, 48, _COLOR_SIGHT_RIM, 1.5)
+func draw_chase_range(canvas: CanvasItem, trigger_range: float) -> void:
+	canvas.draw_circle(Vector2.ZERO, trigger_range, _COLOR_SIGHT)
+	canvas.draw_arc(Vector2.ZERO, trigger_range, 0.0, TAU, 48, _COLOR_SIGHT_RIM, 1.5)
 
 ## 绘制追击箭头：从宿主（本地原点）指向目标（本地坐标）。
 ## host_position：宿主世界坐标，用于将目标世界坐标转为本地坐标。
