@@ -111,7 +111,8 @@ static func _build_state(cfg: Dictionary) -> AIState:
 
 	var state: AIState = script.new()
 	# 通用字段：所有 state 类型均支持
-	state.allow_attack = bool(cfg.get("allow_attack", true))
+	# attack_mode_id: 空字符串 = 禁止攻击，其他值 = 切换到对应 AttackMode，默认 "default"
+	state.attack_mode_id = str(cfg.get("attack_mode_id", "default"))
 	match type:
 		"patrol":
 			(state as PatrolState).patrol_range     = float(cfg.get("patrol_range",     200.0))

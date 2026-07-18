@@ -99,8 +99,14 @@ var attack_cooldown: float = 0.5
 ## 扇形攻击的张角（弧度）。PI = 180°（半圆），TAU = 360°（全圆）。
 var attack_angle: float = PI
 
-## 当前移动状态是否允许攻击，由 MovementBehaviorBase._switch_to() 维护。
-var allow_attack: bool = true
+## 攻击模式注册表：{ mode_name: AttackMode }
+var _attack_modes: Dictionary = {}
+var _current_attack_mode_name: String = ""
+var DEFAULT_ATTACK_MODE: String = ""
+
+## 当前攻击模式 ID。null 或空字符串 = 禁止攻击；其他值 = 切换到对应 AttackMode。
+## 由 MovementBehaviorBase._switch_to() 根据 AIState.attack_mode_id 维护。
+var current_attack_mode_id: String = ""
 
 ## 攻击冷却计时器（s），由 try_attack() 设置，_physics_process 倒计时。
 var _attack_cooldown_timer: float = 0.0
@@ -231,14 +237,49 @@ func do_horizontal_move(delta: float) -> void:
 		else:
 			velocity.x = clamp(velocity.x, min(takeoff_vel_x, 0.0), _current_speed)
 
+## 注册一个攻击模式。
+func register_attack_mode(mode_name: String, mode: AttackMode) -> void:
+	_attack_modes[mode_name] = mode
+	if _current_attack_mode_name == mode_name:
+		_apply_attack_mode(mode)
+
+## 切换到已注册的攻击模式。模式名为空字符串表示禁止攻击。
+func set_attack_mode(mode_name: String) -> void:
+	if mode_name == _current_attack_mode_name:
+		return
+	_current_attack_mode_name = mode_name
+	current_attack_mode_id    = mode_name
+	if mode_name == "":
+		return  # 空字符串 = 禁止攻击，不应用任何模式参数
+	var mode := _attack_modes.get(mode_name, null) as AttackMode
+	if mode == null:
+		push_warning("Entity: attack mode '%s' is not registered." % mode_name)
+		return
+	_apply_attack_mode(mode)
+
+## 将 AttackMode 参数写入 Entity 对应字段。
+func _apply_attack_mode(mode: AttackMode) -> void:
+	attack          = mode.damage
+	attack_range    = mode.attack_range
+	attack_cooldown = mode.attack_cooldown
+	attack_angle    = mode.attack_angle
+
+## 返回当前攻击模式名。
+func get_attack_mode() -> String:
+	return _current_attack_mode_name
+
+## 返回已注册的 AttackMode Resource。
+func get_attack_mode_resource(mode_name: String) -> AttackMode:
+	return _attack_modes.get(mode_name, null)
+
 ## 统一攻击入口：同步形状查询，无时序问题。
-## 检查冷却和 allow_attack，执行 intersect_shape 判定，处理命中，重置冷却。
+## 检查冷却和 current_attack_mode_id，执行 intersect_shape 判定，处理命中，重置冷却。
 ## 子类可 override 以注入额外逻辑。
 func try_attack() -> void:
 	if _attack_cooldown_timer > 0.0:
 		return
-	if not allow_attack:
-		return
+	if current_attack_mode_id == "":
+		return  # 空字符串 = 禁止攻击
 	_attack_shape.radius = attack_range
 	# 扇形以实体自身为顶点，圆形查询作为包围盒
 	var query := PhysicsShapeQueryParameters2D.new()
@@ -433,6 +474,29 @@ func _apply_config(data: Dictionary) -> void:
 	if combat.has("defense"):      defense      = int(combat["defense"])
 	if combat.has("attack_range"): attack_range = float(combat["attack_range"])
 	if combat.has("attack_angle"): attack_angle = _parse_angle(combat["attack_angle"])
+
+	# ── attack modes ────────────────────────────────────────────
+	var attack_modes_cfg: Dictionary = combat.get("modes", {})
+	for mode_name in attack_modes_cfg:
+		var m: Dictionary = attack_modes_cfg[mode_name]
+		var am := AttackMode.new(
+			int(m.get("damage",          attack)),
+			float(m.get("attack_range",  attack_range)),
+			float(m.get("attack_cooldown", attack_cooldown)),
+			_parse_angle(m.get("attack_angle", attack_angle)) if m.has("attack_angle") else attack_angle
+		)
+		register_attack_mode(mode_name, am)
+
+	var default_attack_mode: String = combat.get("default_mode", "")
+	if default_attack_mode != "":
+		DEFAULT_ATTACK_MODE = default_attack_mode
+		set_attack_mode(default_attack_mode)
+	else:
+		# 无显式配置时：将基础 combat 字段包装为默认 AttackMode，保持向后兼容
+		var default_am := AttackMode.new(attack, attack_range, attack_cooldown, attack_angle)
+		register_attack_mode("default", default_am)
+		DEFAULT_ATTACK_MODE = "default"
+		set_attack_mode("default")
 
 	# ── movement ───────────────────────────────────────────────
 	var mov: Dictionary = data.get("movement", {})

@@ -14,9 +14,11 @@ extends Resource
 # 接口方法（虚方法，子类按需 override）
 # ══════════════════════════════════════════════════════════════
 
-## 该状态激活时是否允许攻击行为。默认 true，向后兼容。
-## 由 AIEntityFactory 从 JSON "allow_attack" 字段注入。
-var allow_attack: bool = true
+## 该状态激活时使用的攻击模式 ID。
+## 空字符串 = 禁止攻击；非空字符串 = 切换到对应 AttackMode。
+## 由 AIEntityFactory 从 JSON "attack_mode_id" 字段注入。
+## 默认 "default"，向后兼容（Entity 初始化时会注册名为 "default" 的基础模式）。
+var attack_mode_id: String = "default"
 
 ## 返回本帧水平移动方向（-1.0 / 0.0 / +1.0）。
 ## host_position：宿主当前世界坐标。

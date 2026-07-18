@@ -3,7 +3,7 @@
     "name": "剑",
     "damage": 20,
     "range": 80.0,
-    "attack_angle": "HALF_PI",
+    "attack_angle": "PI / 2",
     "cooldown": 0.3,
     "weight": "light",
     "edge_type": "sharp"

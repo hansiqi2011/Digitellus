@@ -10,7 +10,16 @@
     "combat": {
         "attack": 20,
         "defense": 10,
-        "attack_range": 100.0
+        "attack_range": 100.0,
+        "modes": {
+            "melee": {
+                "damage": 20,
+                "attack_range": 100.0,
+                "attack_cooldown": 1.5,
+                "attack_angle": "PI"
+            }
+        },
+        "default_mode": "melee"
     },
     "movement": {
         "air_control": 0.0,
@@ -29,9 +38,9 @@
             {
                 "type": "guard_chase",
                 "states": {
-                    "guard":   { "type": "guard",   "guard_facing_right": false, "allow_attack": false },
-                    "chase":   { "type": "chase",   "allow_attack": true },
-                    "move_to": { "type": "move_to", "allow_attack": false }
+                    "guard":   { "type": "guard",   "guard_facing_right": false, "attack_mode_id": "" },
+                    "chase":   { "type": "chase",   "attack_mode_id": "melee" },
+                    "move_to": { "type": "move_to", "attack_mode_id": "" }
                 },
                 "transitions": [
                     { "type": "hit",      "from": "guard",   "to": "chase" },
@@ -45,7 +54,7 @@
             {
                 "type": "melee_attack",
                 "states": {
-                    "melee": { "type": "melee", "attack_range": 100.0, "attack_cooldown": 1.5 }
+                    "melee": { "type": "melee", "attack_range": 100.0 }
                 }
             }
         ]

@@ -11,7 +11,7 @@
         "attack": 12,
         "defense": 4,
         "attack_range": 80.0,
-        "attack_angle": "HALF_PI"
+        "attack_angle": "PI / 2"
     },
     "movement": {
         "air_control": 0.0,
