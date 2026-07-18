@@ -73,8 +73,9 @@ func _ready() -> void:
 		if _weapon != null:
 			_weapon.name = "Weapon"
 			add_child(_weapon)
-			# 同步 Entity.attack_range，确保 facing_right 切换时偏移与武器范围一致
-			attack_range = _weapon.attack_range
+			# 将武器配置同步到 Entity，初始化 HitArea 大小和冷却
+			attack_range    = _weapon.attack_range
+			attack_cooldown = _weapon.attack_cooldown
 			activate_hit_area(_weapon.attack_range)
 			_hit_area.monitoring = false  # 修正后立即关闭，不实际触发命中
 
@@ -185,32 +186,37 @@ func do_horizontal_move(delta: float) -> void:
 	super.do_horizontal_move(delta)
 	history_accel = acceleration
 
-## 执行攻击：检查冷却后让武器写入范围并激活 HitArea。
-func do_attack() -> void:
-	if _weapon == null or not _weapon.can_swing():
-		return
-	print("[Judas] attack")
-	_weapon.swing(velocity)  # swing() 写入 attack_range 并调用 activate_hit_area()
-
-## A1 命中回调覆写：将命中目标转发给 Weapon.on_hit()，使用武器伤害和特殊效果。
-func _on_hit_area_body_entered(body: Node2D) -> void:
-	if body == self:  # 方案 B：保险过滤
-		return
+## 攻击入口 override：将 Weapon 配置同步到 Entity 后，走基类 try_attack() 统一逻辑。
+func try_attack() -> void:
 	if _weapon == null:
 		return
-	if body is Entity:
-		var dealt := _weapon.on_hit(body as Entity)
-		print("[%s] hit [%s] for %d damage" % [name, body.name, dealt])
+	# 将武器配置同步到 Entity，try_attack() 使用这些值
+	attack_range   = _weapon.attack_range
+	attack_cooldown = _weapon.attack_cooldown
+	# 记录挥击速度供 on_hit() 使用（Lance 速度加成）
+	_weapon._swing_velocity = velocity
+	print("[Judas] attack")
+	super.try_attack()
+
+## A1 命中回调 override：命中时调用 Weapon.on_hit()，若无武器则用基础伤害。
+func _on_hit_area_body_entered(body: Node2D) -> void:
+	if body == self:
+		return
+	if not body is Entity:
+		return
+	var dealt: int
+	if _weapon != null:
+		dealt = _weapon.on_hit(body as Entity)
+	else:
+		dealt = attack
+		(body as Entity).take_damage(dealt, null)
+	print("[%s] hit [%s] for %d damage" % [name, body.name, dealt])
 
 # ══════════════════════════════════════════════════════════════
 # DEBUG HUD
 # ══════════════════════════════════════════════════════════════
 
-## 返回武器攻击冷却进度：0.0 = 刚攻击，1.0 = 可再次攻击。
-func get_attack_cooldown_progress() -> float:
-	if _weapon == null or _weapon.attack_cooldown <= 0.0:
-		return 1.0
-	return 1.0 - clampf(_weapon.get_cooldown_remaining() / _weapon.attack_cooldown, 0.0, 1.0)
+## 冷却进度由基类统一读取 _attack_cooldown_timer，无需 override。
 
 func _format_hud_field(field: String) -> String:
 	match field:

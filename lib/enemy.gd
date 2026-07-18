@@ -88,15 +88,14 @@ func _draw() -> void:
 # 攻击
 # ══════════════════════════════════════════════════════════════
 
-func do_attack() -> void:
-	print("[%s] attack" % name)
-	# 从 AttackBehavior 子节点获取攻击范围
-	var range := attack_range
+func try_attack() -> void:
+	# 从 AttackBehavior 子节点同步攻击范围到 Entity，再走基类 try_attack() 统一逻辑
 	for child in get_children():
 		if child is AttackBehavior:
-			range = (child as AttackBehavior).get_attack_range()
+			attack_range = (child as AttackBehavior).get_attack_range()
 			break
-	activate_hit_area(range)
+	print("[%s] attack" % name)
+	super.try_attack()
 
 # ══════════════════════════════════════════════════════════════
 # PHYSICS LOOP
@@ -135,23 +134,10 @@ func _on_ai_mode_changed(new_mode: String) -> void:
 # DEBUG HUD
 # ══════════════════════════════════════════════════════════════
 
-func get_attack_cooldown_progress() -> float:
-	for child in get_children():
-		if child is AttackBehavior:
-			var b := child as AttackBehavior
-			if b.attack_state == null or b.attack_state.attack_cooldown <= 0.0:
-				return 1.0
-			return 1.0 - clampf(b.attack_state.get_cooldown_remaining() / b.attack_state.attack_cooldown, 0.0, 1.0)
-	return 1.0
+## 冷却进度由基类统一读取 _attack_cooldown_timer，无需 override。
 
 func _get_hit_flash_color() -> Color:
 	return Color(1.0, 0.25, 0.25, 1.0)  # 红色：敌人受击特效
 
 func _format_hud_field(field: String) -> String:
-	match field:
-		"atk_cd":
-			for child in get_children():
-				if child is AttackBehavior:
-					return "  ATK-CD:  %.1fs" % (child as AttackBehavior).get_cooldown_remaining()
-			return "  ATK-CD:  N/A"
 	return super._format_hud_field(field)

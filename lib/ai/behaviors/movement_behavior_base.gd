@@ -124,6 +124,9 @@ func _switch_to(state_name: String) -> void:
 	_current_state = states.get(state_name, null)
 	if _current_state == null and state_name != "":
 		push_warning("%s: _switch_to('%s') — state not found." % [name, state_name])
+	# 方案 A：将新状态的 allow_attack 同步到 entity，由 entity.try_attack() 统一检查
+	if _entity != null and _current_state != null:
+		_entity.allow_attack = _current_state.allow_attack
 	_on_enter_state(state_name)
 	mode_changed.emit(state_name)
 

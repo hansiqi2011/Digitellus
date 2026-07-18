@@ -81,16 +81,19 @@ static func _build_behavior(cfg: Dictionary) -> AIBehavior:
 			if transition != null:
 				mb.transitions.append(transition)
 
-	# AttackBehavior：装配 attack_state
+	# AttackBehavior：装配 attack_state 和 attack_cooldown
 	elif behavior is AttackBehavior:
 		var ab := behavior as AttackBehavior
 		var states_cfg: Dictionary = cfg.get("states", {})
 		for key in states_cfg:
-			var state := _build_state(states_cfg[key])
+			var state_cfg: Dictionary = states_cfg[key]
+			var state := _build_state(state_cfg)
 			if state == null:
 				continue
 			match key:
-				"melee": ab.attack_state = state as MeleeAttackState
+				"melee":
+					ab.attack_state    = state as MeleeAttackState
+					ab.attack_cooldown = float(state_cfg.get("attack_cooldown", 1.5))
 				_: push_warning("AIEntityFactory: unknown state key '%s' in attack behavior." % key)
 
 	return behavior
@@ -117,8 +120,8 @@ static func _build_state(cfg: Dictionary) -> AIState:
 		"move_to":
 			pass  # target_x 由行为包在 setup 时注入
 		"melee":
-			(state as MeleeAttackState).attack_range    = float(cfg.get("attack_range",    80.0))
-			(state as MeleeAttackState).attack_cooldown = float(cfg.get("attack_cooldown", 1.5))
+			(state as MeleeAttackState).attack_range = float(cfg.get("attack_range", 80.0))
+			# attack_cooldown 由 AttackBehavior._on_setup() 写入 Entity，不再存于 MeleeAttackState
 	return state
 
 # ══════════════════════════════════════════════════════════════

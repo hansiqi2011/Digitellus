@@ -94,6 +94,13 @@ var acceleration: Vector2 = Vector2.ZERO
 var attack: int = 10
 var defense: int = 5
 var attack_range: float = 40.0
+var attack_cooldown: float = 0.5
+
+## 当前移动状态是否允许攻击，由 MovementBehaviorBase._switch_to() 维护。
+var allow_attack: bool = true
+
+## 攻击冷却计时器（s），由 try_attack() 设置，_physics_process 倒计时。
+var _attack_cooldown_timer: float = 0.0
 
 ## 全局开关：是否输出 HitArea body_entered/body_exited 事件日志。
 ## 由场景脚本（test-level.gd）统一控制。
@@ -170,6 +177,9 @@ func _update_hit_area_debug_color() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	# 攻击冷却倒计时
+	if _attack_cooldown_timer > 0.0:
+		_attack_cooldown_timer -= delta
 	# HitArea 命中窗口倒计时：保证至少跨越一个完整物理步后才关闭 monitoring
 	if _hit_area_active_frames > 0:
 		_hit_area_active_frames -= 1
@@ -257,9 +267,20 @@ func activate_hit_area(range: float = attack_range) -> void:
 	# 用物理帧计数器控制关闭时机，避免 create_timer 的 idle 帧时序问题
 	_hit_area_active_frames = 2
 
-## 处理攻击行为。子类 override 以添加冷却/条件检查，最终调用 activate_hit_area()。
+## 统一攻击入口。包含所有检查：冷却、allow_attack、激活 HitArea、重置冷却。
+## behavior 和玩家输入均通过此方法发起攻击。
+## 子类可 override 以注入额外逻辑（如玩家的武器伤害计算）。
+func try_attack() -> void:
+	if _attack_cooldown_timer > 0.0:
+		return
+	if not allow_attack:
+		return
+	activate_hit_area(attack_range)
+	_attack_cooldown_timer = attack_cooldown
+
+## 保留向后兼容，直接调 try_attack()。
 func do_attack() -> void:
-	activate_hit_area()
+	try_attack()
 
 ## HitArea body_entered 虚方法（A1 模式）。
 ## 基类默认实现：直接用 attack 属性造成伤害。
@@ -326,9 +347,10 @@ const _HIT_AREA_ALPHA_IDLE:   float = 0.08
 const _HIT_AREA_ALPHA_ACTIVE: float = 0.55
 
 ## 返回攻击冷却进度：0.0 = 刚攻击（冷却中），1.0 = 冷却结束（可再次攻击）。
-## 子类 override 以返回实际冷却数据；基类默认返回 1.0（无冷却状态）。
 func get_attack_cooldown_progress() -> float:
-	return 1.0
+	if attack_cooldown <= 0.0:
+		return 1.0
+	return 1.0 - clampf(_attack_cooldown_timer / attack_cooldown, 0.0, 1.0)
 
 # ══════════════════════════════════════════════════════════════
 # DEBUG HUD
