@@ -531,10 +531,13 @@ func _apply_config(data: Dictionary) -> void:
 static func _parse_angle(val) -> float:
 	if val is float or val is int:
 		return float(val)
-	# 将 PI/TAU 字符串替换为数值，再用 Expression 求值
+	# 将独立的 PI/TAU 替换为数值（用正则确保只匹配完整词，避免 HALF_PI 中的 PI 被误替换）
 	var expr_str: String = str(val)
-	expr_str = expr_str.replace("TAU", str(TAU))
-	expr_str = expr_str.replace("PI",  str(PI))
+	var rx := RegEx.new()
+	rx.compile("\\bTAU\\b")
+	expr_str = rx.sub(expr_str, str(TAU), true)
+	rx.compile("\\bPI\\b")
+	expr_str = rx.sub(expr_str, str(PI), true)
 	var expr := Expression.new()
 	var err := expr.parse(expr_str)
 	if err != OK:

@@ -29,6 +29,8 @@ const CAM_OFFSET_Y := -100.0
 @onready var hud: Label = $HUD/StatsLabel
 @onready var background: Sprite2D = $Background
 @onready var pause_menu = $PauseMenu
+@onready var dialogue: DialogueDisplay = $DialogueDisplay
+@onready var btn_test_dialogue: Button = $HUD/BtnTestDialogue
 
 func _ready() -> void:
 	_apply_debug(show_debug)
@@ -39,6 +41,25 @@ func _ready() -> void:
 		var node := get_node_or_null(node_path)
 		if node is Entity:
 			hud.register_entity(node as Entity)
+
+	# 连接对话信号
+	dialogue.dialogue_ended.connect(_on_dialogue_ended)
+	dialogue.event_triggered.connect(_on_dialogue_event)
+
+	# 测试对话按钮
+	btn_test_dialogue.pressed.connect(func():
+		start_dialogue("res://data/plots/dialogues/test!.dgtl.dlg")
+	)
+
+## 触发对话。path：res:// 路径，指向 .dgtl.dlg 文件。
+func start_dialogue(path: String) -> void:
+	dialogue.start(path)
+
+func _on_dialogue_ended() -> void:
+	pass  # 对话结束后的逻辑在此扩展
+
+func _on_dialogue_event(event_name: String) -> void:
+	pass  # 处理 % 语句触发的事件，在此扩展
 
 func _apply_debug(enabled: bool) -> void:
 	# 敌人 AI 行为图形由各 Enemy 节点的 show_movement_debug 控制

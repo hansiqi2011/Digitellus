@@ -13,6 +13,7 @@
 [ext_resource type="Script" uid="uid://ce22u3hbd8i0m" path="res://lib/player_hp_bar.gd" id="10_hpbar"]
 [ext_resource type="Script" uid="uid://dnux5snvnld05" path="res://lib/game_over_screen.gd" id="11_gameover"]
 [ext_resource type="Script" uid="uid://lry0qtqy28d7" path="res://lib/pause_menu.gd" id="12_pause"]
+[ext_resource type="PackedScene" uid="uid://ct5ffhoujfnn5" path="res://scenes/dialogue/dialogue_display.tscn" id="13_dlg"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_ground"]
 size = Vector2(2048, 64)
@@ -71,7 +72,7 @@ position = Vector2(0, 236)
 collision_mask = 10
 floor_snap_length = 6.0
 script = ExtResource("3_player")
-weapon_id = "sword"
+weapon_id = "lance"
 config_path = "res://data/entities/player-controled-roles/Judas.json"
 hud_stats_fields = Array[String](["hp", "atk", "def", "spd_x", "spd_y", "stamina"])
 
@@ -156,6 +157,13 @@ offset_bottom = 28.0
 script = ExtResource("10_hpbar")
 player_path = NodePath("../../Judas")
 
+[node name="BtnTestDialogue" type="Button" parent="HUD" index="2" unique_id=-1694967295]
+offset_left = 8.0
+offset_top = 36.0
+offset_right = 208.0
+offset_bottom = 60.0
+text = "触发测试对话"
+
 [node name="StaticBody2D" type="StaticBody2D" parent="." index="9" unique_id=1655878720]
 position = Vector2(200, 200)
 rotation = 0.7853982
@@ -230,7 +238,9 @@ text = "继续模拟"
 layout_mode = 2
 text = "暂停模拟"
 
-[node name="GameOverScreen" type="CanvasLayer" parent="." index="13" unique_id=1993211463]
+[node name="DialogueDisplay" parent="." index="13" unique_id=-1794967295 instance=ExtResource("13_dlg")]
+
+[node name="GameOverScreen" type="CanvasLayer" parent="." index="14" unique_id=1993211463]
 script = ExtResource("11_gameover")
 
 [node name="Overlay" type="ColorRect" parent="GameOverScreen" index="0" unique_id=-1994967294]
