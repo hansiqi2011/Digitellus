@@ -5,9 +5,6 @@ const EntityFactory := preload("res://lib/EntityFactory.gd")
 const WeaponFactory := preload("res://lib/WeaponFactory.gd")
 
 @export_category("Configuration")
-# 在 Inspector 中指定 JSON 配置路径。
-# 留空时使用下方 DEFAULT_CONFIG_PATH 作为回退。
-#@export_file("*.json") var config_path: String = ""
 const DEFAULT_CONFIG_PATH := "res://data/entities/player-controled-roles/Judas.json"
 
 ## 武器 id，在 Inspector 中指定（如 "sword"、"lance"）。
@@ -15,14 +12,12 @@ const DEFAULT_CONFIG_PATH := "res://data/entities/player-controled-roles/Judas.j
 @export var weapon_id: String = ""
 
 # ══════════════════════════════════════════════════════════════
-# CONFIGURABLE PSEUDO-CONSTANTS（体力系统，由 JSON 或默认值初始化）
+# CONFIGURABLE PSEUDO-CONSTANTS（体力系统）
 # ══════════════════════════════════════════════════════════════
 
 var MAX_STAMINA: float = 100.0
-var STAMINA_DRAIN_RATE: float = 25.0 # 冲刺移动时每秒消耗
-var STAMINA_REGEN_RATE: float = 15.0 # 不冲刺时每秒恢复
-
-# sprint 满体力时的最大速度（从 JSON modes.sprint.speed 读取）
+var STAMINA_DRAIN_RATE: float = 25.0
+var STAMINA_REGEN_RATE: float = 15.0
 var SPRINT_SPEED_MAX: float = 750.0
 
 # ══════════════════════════════════════════════════════════════
@@ -31,15 +26,13 @@ var SPRINT_SPEED_MAX: float = 750.0
 
 var stamina: float = MAX_STAMINA
 var _sprint_locked: bool = false
-var _last_dir: int = 0 # Last Input Priority 追踪
+var _last_dir: int = 0
 var _wants_sprint: bool = false
-
-# sprint 模式的 Resource 引用，保存起来方便运行时动态修改 speed
 var _sprint_mode: MovementMode
 
 var history_accel: Vector2
 
-## 当前装备的武器节点，由 _ready() 从 weapon_id 加载。
+## 当前装备的武器（Resource，Weapon extends AttackMode）。
 var _weapon: Weapon = null
 
 # ══════════════════════════════════════════════════════════════
@@ -47,10 +40,8 @@ var _weapon: Weapon = null
 # ══════════════════════════════════════════════════════════════
 
 func _ready() -> void:
-	# Player 攻击扫描 enemy 层（layer 2）
-	hit_area_mask = 2
+	hit_area_mask = 2  # Player 攻击扫描 enemy 层（layer 2）
 
-	# 通过 EntityFactory 加载并应用 JSON 配置（含体力参数和运动模式）
 	var path := config_path if config_path != "" else DEFAULT_CONFIG_PATH
 	var data := EntityFactory.load_config(path)
 	if not data.is_empty():
@@ -58,7 +49,6 @@ func _ready() -> void:
 	else:
 		_apply_defaults()
 
-	# 缓存 sprint 模式 Resource 引用（供运行时动态修改 speed）
 	_sprint_mode = get_movement_mode_resource("sprint")
 	if _sprint_mode != null:
 		SPRINT_SPEED_MAX = _sprint_mode.speed
@@ -67,33 +57,26 @@ func _ready() -> void:
 
 	super._ready()
 
-	# 加载并装备武器（在 super._ready() 之后，以便用武器范围修正 HitArea 初始半径）
+	# 装备武器：Weapon 是 Resource，直接注册为 AttackMode
 	if weapon_id != "":
 		_weapon = WeaponFactory.create_by_id(weapon_id)
 		if _weapon != null:
-			_weapon.name = "Weapon"
-			add_child(_weapon)
-			# 将武器配置同步到 Entity
-			attack_range    = _weapon.attack_range
-			attack_cooldown = _weapon.attack_cooldown
-			attack_angle    = _weapon.attack_angle
-			_attack_shape.radius = _weapon.attack_range
+			register_attack_mode("weapon", _weapon)
+			set_attack_mode("weapon")
 
 	print("player.gd ready")
 
 # ══════════════════════════════════════════════════════════════
-# CONFIG APPLICATION（override：处理 player 专属的 stamina 块）
+# CONFIG APPLICATION
 # ══════════════════════════════════════════════════════════════
 
 func _apply_config(data: Dictionary) -> void:
 	super._apply_config(data)
-
 	var st: Dictionary = data.get("stamina", {})
-	if st.has("max_stamina"): MAX_STAMINA = float(st["max_stamina"])
-	if st.has("drain_rate"): STAMINA_DRAIN_RATE = float(st["drain_rate"])
-	if st.has("regen_rate"): STAMINA_REGEN_RATE = float(st["regen_rate"])
+	if st.has("max_stamina"): MAX_STAMINA        = float(st["max_stamina"])
+	if st.has("drain_rate"):  STAMINA_DRAIN_RATE = float(st["drain_rate"])
+	if st.has("regen_rate"):  STAMINA_REGEN_RATE = float(st["regen_rate"])
 
-# 加载失败时的内置默认值（保底回退）
 func _apply_defaults() -> void:
 	MAX_HP = 100
 	attack = 15
@@ -103,17 +86,14 @@ func _apply_defaults() -> void:
 	AIR_CONTROL = 0.15
 	GRAVITY_SCALE = 1.0
 	ALLOW_ATTACK = true
-
-	var walk_mode := MovementMode.new(500.0, 0.15, 0.08)
+	var walk_mode   := MovementMode.new(500.0, 0.15, 0.08)
 	var sprint_mode := MovementMode.new(750.0, 0.15, 0.08)
-	register_movement_mode("walk", walk_mode)
+	register_movement_mode("walk",   walk_mode)
 	register_movement_mode("sprint", sprint_mode)
 	set_movement_mode("walk")
 
 # ══════════════════════════════════════════════════════════════
 # PHYSICS LOOP
-# 仅负责采集输入、更新 dir 与冲刺状态，然后调用各 do_...() 方法，
-# 最后交由 super._physics_process 完成积分与 move_and_slide。
 # ══════════════════════════════════════════════════════════════
 
 func _physics_process(delta: float) -> void:
@@ -128,7 +108,7 @@ func _physics_process(delta: float) -> void:
 	elif Input.is_action_just_pressed("Player_move_right"):
 		_last_dir = 1
 
-	var left := Input.is_action_pressed("Player_move_left")
+	var left  := Input.is_action_pressed("Player_move_left")
 	var right := Input.is_action_pressed("Player_move_right")
 	if left and right:
 		dir = float(_last_dir)
@@ -141,12 +121,9 @@ func _physics_process(delta: float) -> void:
 	elif dir < 0.0:
 		facing_right = false
 
-	# ── 调用 Entity Action API ────────────────────────────────
 	do_gravity(delta)
 	do_jump(true)
 	do_horizontal_move(delta)
-
-	# ── 积分 + move_and_slide（由基类执行）───────────────────
 	super._physics_process(delta)
 
 # ══════════════════════════════════════════════════════════════
@@ -160,16 +137,13 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("Player_attack", false):
 		do_attack()
 
-## do_horizontal_move：注入体力/冲刺逻辑后调用基类执行通用水平物理。
 func do_horizontal_move(delta: float) -> void:
-	# ── 体力更新 + 动态调整 sprint 模式的 speed ───────────────
 	var moving: bool = abs(velocity.x) > 10.0
 
 	if _wants_sprint and stamina > 0.0:
 		if moving:
 			stamina -= STAMINA_DRAIN_RATE * delta
 		stamina = max(stamina, 0.0)
-
 		if _sprint_mode != null:
 			var stamina_ratio := stamina / MAX_STAMINA
 			var walk_speed: float = get_movement_mode_resource(DEFAULT_MODE).speed
@@ -182,20 +156,13 @@ func do_horizontal_move(delta: float) -> void:
 		stamina = min(stamina + STAMINA_REGEN_RATE * delta, MAX_STAMINA)
 		set_movement_mode(DEFAULT_MODE)
 
-	# ── 通用水平物理由基类执行 ────────────────────────────────
 	super.do_horizontal_move(delta)
 	history_accel = acceleration
 
-## 攻击入口 override：将 Weapon 配置同步到 Entity 后，走基类 try_attack() 统一逻辑。
+## 攻击入口 override：记录挥击速度供武器特殊效果使用，再走基类流程。
 func try_attack() -> void:
-	if _weapon == null:
-		return
-	# 将武器配置同步到 Entity，try_attack() 使用这些值
-	attack_range    = _weapon.attack_range
-	attack_cooldown = _weapon.attack_cooldown
-	attack_angle    = _weapon.attack_angle
-	# 记录挥击速度供 on_hit() 使用（Lance 速度加成）
-	_weapon.swing_velocity = velocity
+	if _weapon != null:
+		_weapon.swing_velocity = velocity
 	super.try_attack()
 
 ## 命中回调 override：调用 Weapon.on_hit()，若无武器则用基础伤害。
@@ -215,21 +182,17 @@ func _on_hit(body: Node2D) -> void:
 # DEBUG HUD
 # ══════════════════════════════════════════════════════════════
 
-## 冷却进度由基类统一读取 _attack_cooldown_timer，无需 override。
-
 func _format_hud_field(field: String) -> String:
 	match field:
-		# stamina/acl_x/acl_y 是普通属性，走基类 _: 分支自动读取
-		# 以下字段需要特殊格式化，显式处理
-		"stamina": return "  SP:      %.0f / %.0f" % [stamina, MAX_STAMINA]
+		"stamina":
+			return "  SP:      %.0f / %.0f" % [stamina, MAX_STAMINA]
 		"weapon":
-			var weapon_str := "%s (CD: %.1fs)" % [_weapon.weapon_name, _weapon.get_cooldown_remaining()] \
-				if _weapon != null else "none"
+			var weapon_str := _weapon.weapon_name if _weapon != null else "none"
 			return "  weapon:  %s" % weapon_str
 	return super._format_hud_field(field)
 
 func _get_hit_flash_color() -> Color:
-	return Color(0.4, 0.7, 1.0, 1.0)  # 蓝色：玩家受击特效
+	return Color(0.4, 0.7, 1.0, 1.0)
 
 func take_damage(amount: int, _source_weapon: Weapon = null) -> void:
 	print("[Judas] suffer damage of %d" % amount)
