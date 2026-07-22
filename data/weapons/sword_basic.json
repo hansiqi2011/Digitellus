@@ -5,7 +5,8 @@
     "range": 80.0,
     "attack_angle": "PI / 2",
     "cooldown": 0.3,
-    "windup": 0.05,
+    "windup": 0.0,
+    "swing": 0.12,
     "weight": "light",
     "edge_type": "sharp"
 }

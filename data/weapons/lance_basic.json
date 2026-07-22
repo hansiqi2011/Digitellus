@@ -6,6 +6,7 @@
     "attack_angle": "PI / 6",
     "cooldown": 1.2,
     "windup": 0.15,
+    "swing": 0.18,
     "weight": "heavy",
     "edge_type": "sharp",
     "data_speed_damage_scale": 0.05

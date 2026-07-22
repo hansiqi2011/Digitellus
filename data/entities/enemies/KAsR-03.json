@@ -13,10 +13,11 @@
         "modes": {
             "melee": {
                 "damage": 12,
-                "attack_range": 80.0,
-                "attack_cooldown": 1.5,
-                "attack_angle": "PI / 2",
-                "windup": 0.2
+                "range": 80.0,
+                "cooldown": 1.5,
+                "windup": 0.2,
+                "swing": 0.15,
+                "attack_angle": "PI / 2"
             }
         },
         "default_mode": "melee"
@@ -28,16 +29,8 @@
         "jump_force": -400.0,
         "default_mode": "walk",
         "modes": {
-            "walk": {
-                "speed": 100.0,
-                "tau_accel": 0.25,
-                "tau_brake": 0.15
-            },
-            "chase": {
-                "speed": 150.0,
-                "tau_accel": 0.20,
-                "tau_brake": 0.20
-            }
+            "walk":  { "speed": 100.0, "tau_accel": 0.25, "tau_brake": 0.15 },
+            "chase": { "speed": 150.0, "tau_accel": 0.20, "tau_brake": 0.20 }
         }
     },
     "ai": {

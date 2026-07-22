@@ -13,10 +13,11 @@
         "modes": {
             "melee": {
                 "damage": 20,
-                "attack_range": 100.0,
-                "attack_cooldown": 1.5,
-                "attack_angle": "PI / 2",
-                "windup": 0.4
+                "range": 100.0,
+                "cooldown": 1.5,
+                "windup": 0.4,
+                "swing": 0.2,
+                "attack_angle": "PI / 2"
             }
         },
         "default_mode": "melee"
