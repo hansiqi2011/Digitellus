@@ -1,8 +1,8 @@
 class_name IdleState
 extends AIState
 
-## 待机决策器（Resource）。
-## 永远返回 0 方向，使宿主原地静止。
+## 待机行为（Resource）。
+## 永远不输出移动方向，使宿主原地静止。
 ## 用于"定点驻守"型敌人的默认移动状态，
 ## 语义上区别于 patrol_range=0 的退化情况。
 
@@ -10,16 +10,20 @@ extends AIState
 # Debug Draw 颜色常量
 # ══════════════════════════════════════════════════════════════
 
-const _COLOR_IDLE: Color = Color(0.8, 0.8, 0.2, 0.5) # 黄绿色半透明：待机标记
-const _COLOR_IDLE_RIM: Color = Color(0.8, 0.8, 0.2, 0.9) # 黄绿色实线：外框
-const _TICK_SIZE: float = 12.0 # 十字标记大小（px）
+const _COLOR_IDLE: Color = Color(0.8, 0.8, 0.2, 0.5)      # 黄绿色半透明：待机标记
+const _COLOR_IDLE_RIM: Color = Color(0.8, 0.8, 0.2, 0.9)  # 黄绿色实线：外框
+const _TICK_SIZE: float = 12.0                              # 十字标记大小（px）
 
 # ══════════════════════════════════════════════════════════════
-# 接口实现
+# AIState 接口
 # ══════════════════════════════════════════════════════════════
 
-func get_dir(_host_position: Vector2) -> float:
-	return 0.0
+func tick(_delta: float, _entity: Entity) -> void:
+	pass  # dir 保持 0，entity 不移动
+
+# ══════════════════════════════════════════════════════════════
+# Debug Draw
+# ══════════════════════════════════════════════════════════════
 
 ## 绘制定点待机标记：以宿主为圆心的小圆 + 十字线。
 func draw_debug(canvas: CanvasItem, _host_position: Vector2) -> void:

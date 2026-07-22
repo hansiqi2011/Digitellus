@@ -1,46 +1,123 @@
 class_name AIBehavior
 extends Node
 
-## 行为包基类（Node，第二层）。
+## AI 行为包基类 —— 通用有限状态机（Phase 图）。
 ##
-## 新架构：behavior 主控模式。
-## behavior 作为 Entity 的子节点，在自己的 _physics_process 中
-## 直接读取 / 修改宿主 Entity 的属性（如 dir、facing_right），
-## 或直接调用宿主方法（如 do_attack()）。
-## Entity 无需感知 behavior 的存在，只负责物理积分。
+## 架构：
+##   behavior 是一个有向图，节点为 Phase，边为 AITransition。
+##   每个 Phase 携带 movement_mode_id、attack_mode_id 和并行执行的 states[]。
+##   切换 Phase 时自动写入 Entity 的 mode 字段，无需外部感知。
 ##
-## 时序保证：
-##   behavior 节点的 physics_process_priority 默认为 0，
-##   Entity（CharacterBody2D）的 physics_process_priority 设为 1，
-##   确保 behavior 先于 Entity 执行 _physics_process，
-##   Entity 读取到的 dir 等属性是本帧 behavior 写入的最新值。
+## Enemy/NPC 对所有 behavior 一视同仁，只调 setup_behavior() 和 tick_physics()。
 ##
-## 调用约定：
-##   工厂调用 setup_behavior(entity, cfg) 注入宿主引用和配置。
-##   子类在 _physics_process 中直接操作 _entity。
+## 子类（如 PatrolChaseBehavior）是高频预设的快捷方式：
+##   工厂读到 type 字段时查注册表复用子类；无 type 时从零装配 AIBehavior.new()。
 
 # ══════════════════════════════════════════════════════════════
-# 运行时引用
+# 数据（由工厂灌装）
 # ══════════════════════════════════════════════════════════════
 
-## 宿主 Entity 引用，由 setup_behavior() 注入。
+## Phase 注册表：{ phase_name: Phase }
+var phases: Dictionary = {}
+
+## Transition 列表，按顺序评估，首个触发者生效。
+var transitions: Array[AITransition] = []
+
+## 初始 Phase 名，由子类或工厂设置。
+var initial_phase: String = ""
+
+# ══════════════════════════════════════════════════════════════
+# 运行时状态
+# ══════════════════════════════════════════════════════════════
+
 var _entity: Entity = null
+var _current_phase_name: String = ""
+var _current_phase: Phase = null
 
 # ══════════════════════════════════════════════════════════════
-# 接口方法（虚方法，子类按需 override）
+# LIFECYCLE
 # ══════════════════════════════════════════════════════════════
 
-## 注入宿主引用和配置，由工厂在 add_child 后调用。
-## entity：宿主 Entity 节点。
-## cfg：JSON 中该 behavior 的配置字典（含 target_node 等运行时引用）。
+func _ready() -> void:
+	if initial_phase != "":
+		_switch_to(initial_phase)
+
+# ══════════════════════════════════════════════════════════════
+# PUBLIC API
+# ══════════════════════════════════════════════════════════════
+
+## 由 Enemy/NPC 在 _ready() 后调用，注入宿主引用和运行时配置。
 func setup_behavior(entity: Entity, cfg: Dictionary) -> void:
 	_entity = entity
 	_on_setup(cfg)
+	# 补偿初始 Phase 在 _entity 为 null 时未能写入 mode 的情况
+	if _current_phase != null:
+		_apply_phase_modes(_current_phase)
 
-## 子类 override：处理 setup 时的具体注入逻辑。
+## 由 Enemy/NPC._physics_process() 在物理积分前显式调用。
+func tick_physics(delta: float) -> void:
+	if _entity == null or _current_phase == null:
+		return
+	# 1. 评估 transitions
+	_evaluate_transitions(delta)
+	# 2. 并行执行当前 Phase 的所有 states（无条件）
+	for state in _current_phase.states:
+		state.tick(delta, _entity)
+
+## 返回当前 Phase 名（供外部 HUD 等读取）。
+func get_current_phase_name() -> String:
+	return _current_phase_name
+
+## 子类 override：处理 setup 时专属注入逻辑（如向 states 注入 target）。
 func _on_setup(_cfg: Dictionary) -> void:
 	pass
 
-## Debug 绘制（由宿主 _draw() 调用）。子类按需 override。
-func draw_debug(_canvas: CanvasItem, _host_position: Vector2) -> void:
+## 子类 override：进入新 Phase 时的额外副作用（如恢复守卫朝向）。
+func _on_enter_phase(_phase_name: String) -> void:
 	pass
+
+# ══════════════════════════════════════════════════════════════
+# 被击通知（由 Enemy hit_received 信号转发）
+# ══════════════════════════════════════════════════════════════
+
+## 遍历所有 HitTransition，置位触发标志。
+func on_hit_received() -> void:
+	for t in transitions:
+		if t is HitTransition:
+			(t as HitTransition).notify_hit()
+
+# ══════════════════════════════════════════════════════════════
+# FSM 核心
+# ══════════════════════════════════════════════════════════════
+
+func _evaluate_transitions(delta: float) -> void:
+	var host_pos := _entity.global_position if _entity else Vector2.ZERO
+	for t in transitions:
+		var next := t.evaluate(host_pos, _current_phase_name, delta)
+		if next != "":
+			_switch_to(next)
+			return
+
+func _switch_to(phase_name: String) -> void:
+	if _current_phase_name == phase_name:
+		return
+	# 重置离开 Phase 相关 transition 的计时器
+	for t in transitions:
+		if t.from_phase == _current_phase_name:
+			t.reset()
+	_current_phase_name = phase_name
+	_current_phase = phases.get(phase_name, null)
+	if _current_phase == null and phase_name != "":
+		push_warning("%s: _switch_to('%s') — phase not found." % [name, phase_name])
+		return
+	if _entity != null and _current_phase != null:
+		_apply_phase_modes(_current_phase)
+	_on_enter_phase(phase_name)
+
+func _apply_phase_modes(phase: Phase) -> void:
+	# movement_mode_id：空字符串 = 不切换
+	if phase.movement_mode_id != "":
+		_entity.set_movement_mode(phase.movement_mode_id)
+	# attack_mode_id：空字符串 = 不切换；其他值 = 切换到对应 AttackMode（更新攻击参数）
+	if phase.attack_mode_id != "":
+		_entity.set_attack_mode(phase.attack_mode_id)

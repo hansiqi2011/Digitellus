@@ -1,16 +1,31 @@
 class_name IdleChaseBehavior
-extends MovementBehaviorBase
+extends AIBehavior
 
-## 待机-追击移动行为包（Node，第二层）。
+## 待机-追击行为包预设（Node）。
 ##
-## 状态：idle ↔ chase
+## Phases：idle ↔ chase
 ## 转换逻辑完全由注入的 AITransition 列表驱动，此类不含内联条件。
+## 工厂遇到 type="idle_chase" 时复用此子类。
 
 func _ready() -> void:
-	initial_state = "idle"
+	initial_phase = "idle"
 	super._ready()
 
-func _on_movement_setup(target_node: Node2D, _origin_x: float) -> void:
-	var chase := states.get("chase") as ChaseState
-	if chase != null:
-		chase.target = target_node
+func _on_setup(cfg: Dictionary) -> void:
+	var target_node: Node2D = cfg.get("target_node", null)
+	for t in transitions:
+		t.init(target_node)
+	for phase in phases.values():
+		for state in phase.states:
+			if state is ChaseState:
+				(state as ChaseState).target = target_node
+			elif state is MeleeAttackState:
+				(state as MeleeAttackState).target = target_node
+
+func draw_debug(canvas: CanvasItem, host_position: Vector2) -> void:
+	for t in transitions:
+		t.draw_debug(canvas, host_position, _current_phase_name)
+	if _current_phase != null:
+		for state in _current_phase.states:
+			if state.has_method("draw_debug"):
+				state.draw_debug(canvas, host_position)

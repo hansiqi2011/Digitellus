@@ -1,15 +1,14 @@
 class_name ChaseState
 extends AIState
 
-## 追击状态（Resource）。
-## 每帧朝目标方向输出移动指令。
-## 纯计算，无切换检测逻辑（切换由 MovementBehavior 负责）。
+## 追击行为（Resource）。
+## 每帧朝目标方向输出移动指令，直接写入 entity.dir。
 
 # ══════════════════════════════════════════════════════════════
 # 运行时状态（由行为包在 setup() 中注入）
 # ══════════════════════════════════════════════════════════════
 
-## 追击目标节点，由 MovementBehavior 在 setup() 中推送。
+## 追击目标节点，由 AIBehavior 在 setup() 中推送。
 var target: Node2D = null
 
 # ══════════════════════════════════════════════════════════════
@@ -23,13 +22,22 @@ const _ARROW_HEAD_LEN: float = 14.0   # 箭头头部长度（px）
 const _ARROW_HEAD_ANGLE: float = 0.42 # 箭头翼角（rad，约 24°）
 
 # ══════════════════════════════════════════════════════════════
-# 接口实现
+# AIState 接口
 # ══════════════════════════════════════════════════════════════
 
-func get_dir(host_position: Vector2) -> float:
+func tick(_delta: float, entity: Entity) -> void:
 	if target == null:
-		return 0.0
-	return sign(target.global_position.x - host_position.x)
+		return
+	var d: float = sign(target.global_position.x - entity.global_position.x)
+	entity.dir += d
+	if d > 0.0:
+		entity.facing_right = true
+	elif d < 0.0:
+		entity.facing_right = false
+
+# ══════════════════════════════════════════════════════════════
+# Debug Draw
+# ══════════════════════════════════════════════════════════════
 
 ## 绘制追击视线圆（以宿主为圆心，半径由行为包传入）。
 ## range：触发追击的距离阈值，由行为包从对应 DistanceTransition 读取后传入。

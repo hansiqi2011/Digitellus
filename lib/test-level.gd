@@ -62,11 +62,11 @@ func _on_dialogue_event(event_name: String) -> void:
 	pass  # 处理 % 语句触发的事件，在此扩展
 
 func _apply_debug(enabled: bool) -> void:
-	# 敌人 AI 行为图形由各 Enemy 节点的 show_movement_debug 控制
+	# 敌人 AI 行为图形由各 Enemy 节点的 show_ai_debug 控制
 	# 攻击范围圆由 Entity._draw() 手绘，无需 debug_collisions_hint
 	for node in get_children():
 		if node is Enemy:
-			(node as Enemy).show_movement_debug = enabled
+			(node as Enemy).show_ai_debug = enabled
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.is_action_pressed("ui_cancel") and not event.echo:

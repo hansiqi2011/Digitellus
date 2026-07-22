@@ -3,8 +3,8 @@ extends Entity
 
 ## 通用 AI 敌人基类。
 ## 负责从 JSON 加载配置、通过 AIEntityFactory 动态挂载行为包。
-## 行为包（AIBehavior 子类）作为子节点，在自己的 _physics_process 中
-## 直接操作 Entity 属性（dir、facing_right 等）和调用方法（do_attack 等）。
+## 行为包（AIBehavior 子类）作为子节点，在 tick_physics() 中
+## 直接操作 Entity 属性（dir、facing_right 等）和调用方法（try_attack 等）。
 ## 本类的 _physics_process 只负责物理积分，不感知任何 behavior 细节。
 
 const EntityFactory   := preload("res://lib/EntityFactory.gd")
@@ -17,24 +17,16 @@ const AIEntityFactory := preload("res://lib/AIEntityFactory.gd")
 @export var target_path: NodePath = NodePath("")
 
 # ══════════════════════════════════════════════════════════════
-# 状态（供 HUD 等外部读取）
-# ══════════════════════════════════════════════════════════════
-
-var ai_mode: String = ""
-
-# ══════════════════════════════════════════════════════════════
 # DEBUG DRAW 配置
 # ══════════════════════════════════════════════════════════════
 
-@export var show_movement_debug: bool = true
+@export var show_ai_debug: bool = true
 
 # ══════════════════════════════════════════════════════════════
 # LIFECYCLE
 # ══════════════════════════════════════════════════════════════
 
 func _ready() -> void:
-	hud_stats_fields = ["hp", "atk", "def", "spd_x", "spd_y", "ai_mode"]
-
 	if config_path == "":
 		push_warning("Enemy (%s): config_path is empty, skipping JSON config." % name)
 	else:
@@ -45,8 +37,6 @@ func _ready() -> void:
 		else:
 			push_warning("Enemy (%s): failed to load config '%s'." % [name, config_path])
 
-	# Entity._ready() 在此之前设置 physics_process_priority = 1，
-	# 确保 behavior 子节点（priority=0）先于 Entity 执行 _physics_process
 	super._ready()
 
 	# 解析追击目标
@@ -54,94 +44,56 @@ func _ready() -> void:
 	if target_path != NodePath(""):
 		target_node = get_node(target_path) as Node2D
 
-	# 初始化所有 behavior 子节点
+	# 初始化所有 AIBehavior 子节点
 	for child in get_children():
 		if child is AIBehavior:
 			var cfg := {"target_node": target_node, "origin_x": global_position.x}
 			(child as AIBehavior).setup_behavior(self, cfg)
-			# 监听 mode_changed 信号（MovementBehaviorBase 及其子类发出）
-			if child.has_signal("mode_changed"):
-				child.mode_changed.connect(_on_ai_mode_changed)
-				if child is MovementBehaviorBase:
-					ai_mode = (child as MovementBehaviorBase).get_current_behavior_name()
 			# 连接受击信号
-			if child.has_method("on_hit_received"):
-				var b := child as AIBehavior
-				hit_received.connect(func(_src): b.on_hit_received())
+			var b := child as AIBehavior
+			hit_received.connect(func(_src): b.on_hit_received())
 
 # ══════════════════════════════════════════════════════════════
 # DEBUG DRAW
 # ══════════════════════════════════════════════════════════════
 
 func _process(_delta: float) -> void:
-	if show_movement_debug:
+	if show_ai_debug:
 		queue_redraw()
 	super._process(_delta)
 
 func _draw() -> void:
-	if not show_movement_debug:
+	if not show_ai_debug:
 		return
 	for child in get_children():
-		if child is MovementBehaviorBase:
-			(child as MovementBehaviorBase).draw_debug(self, global_position)
-
-# ══════════════════════════════════════════════════════════════
-# 攻击
-# ══════════════════════════════════════════════════════════════
-
-func try_attack() -> void:
-	# 从 AttackBehavior 子节点同步攻击范围到 Entity，再走基类 try_attack() 统一逻辑
-	for child in get_children():
-		if child is AttackBehavior:
-			attack_range = (child as AttackBehavior).get_attack_range()
-			break
-	super.try_attack()
-
-func _on_hit(body: Node2D) -> void:
-	print("[%s] attack → hit [%s]" % [name, body.name])
-	super._on_hit(body)
+		if child is AIBehavior and child.has_method("draw_debug"):
+			child.draw_debug(self, global_position)
 
 # ══════════════════════════════════════════════════════════════
 # PHYSICS LOOP
-# 先手动驱动所有 behavior（写入 dir 等），再执行物理积分
+## 先手动驱动所有 behavior（写入 dir 等），再执行物理积分
 # ══════════════════════════════════════════════════════════════
 
 func _physics_process(delta: float) -> void:
-	# 死亡后从场景树移除自身
-	if not is_alive:
-		queue_free()
-		return
-	# 重置 dir，behavior 将在本帧累加写入
 	dir = 0.0
-	# 驱动所有 behavior（时序保证：在物理积分之前）
 	for child in get_children():
-		if child is AIBehavior and child.has_method("tick_physics"):
-			child.tick_physics(delta)
-	# 物理积分
+		if child is AIBehavior:
+			(child as AIBehavior).tick_physics(delta)
 	do_gravity(delta)
 	do_jump(false)
 	do_horizontal_move(delta)
 	super._physics_process(delta)
 
 # ══════════════════════════════════════════════════════════════
-# 信号响应
+# 回调
 # ══════════════════════════════════════════════════════════════
 
-func _on_ai_mode_changed(new_mode: String) -> void:
-	ai_mode = new_mode
-	if _movement_modes.has(new_mode):
-		set_movement_mode(new_mode)
-	else:
-		set_movement_mode(DEFAULT_MODE)
+func _on_hit(body: Node2D) -> void:
+	print("[%s] attack → hit [%s]" % [name, body.name])
+	super._on_hit(body)
 
-# ══════════════════════════════════════════════════════════════
-# DEBUG HUD
-# ══════════════════════════════════════════════════════════════
-
-## 冷却进度由基类统一读取 _attack_cooldown_timer，无需 override。
+func _on_death() -> void:
+	queue_free()
 
 func _get_hit_flash_color() -> Color:
 	return Color(1.0, 0.25, 0.25, 1.0)  # 红色：敌人受击特效
-
-func _format_hud_field(field: String) -> String:
-	return super._format_hud_field(field)

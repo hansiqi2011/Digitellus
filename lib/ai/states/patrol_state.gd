@@ -1,12 +1,11 @@
 class_name PatrolState
 extends AIState
 
-## 巡逻决策器（Resource）。
+## 巡逻行为（Resource）。
 ## 在以 patrol_origin 为中心、patrol_range 为半径的范围内左右往返。
-## 纯计算，无切换检测逻辑（切换由 MovementBehavior 负责）。
 ##
-## 注意：_patrol_dir 是运行时状态。若多个敌人实例共享同一 PatrolDecider Resource，
-## 方向状态会相互干扰。MovementBehavior._ready() 中请对此 Resource 调用 .duplicate()。
+## 注意：_patrol_dir 是运行时状态。若多个敌人实例共享同一 PatrolState Resource，
+## 方向状态会相互干扰。工厂构建时务必对此 Resource 调用 .duplicate()。
 
 # ══════════════════════════════════════════════════════════════
 # 配置参数（由 AIEntityFactory 写入）
@@ -34,10 +33,23 @@ const _COLOR_RANGE_BAR: Color = Color(1.0, 1.0, 1.0, 0.25)
 const _DEBUG_HEIGHT: float = 48.0
 
 # ══════════════════════════════════════════════════════════════
-# 接口实现
+# AIState 接口
 # ══════════════════════════════════════════════════════════════
 
-func get_dir(host_position: Vector2) -> float:
+func tick(_delta: float, entity: Entity) -> void:
+	var pos := entity.global_position
+	var d := _get_dir(pos)
+	entity.dir += d
+	if d > 0.0:
+		entity.facing_right = true
+	elif d < 0.0:
+		entity.facing_right = false
+
+# ══════════════════════════════════════════════════════════════
+# 内部逻辑
+# ══════════════════════════════════════════════════════════════
+
+func _get_dir(host_position: Vector2) -> float:
 	if host_position.x >= patrol_origin + patrol_range:
 		_patrol_dir = -1
 	elif host_position.x <= patrol_origin - patrol_range:

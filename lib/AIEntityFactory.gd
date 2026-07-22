@@ -1,26 +1,49 @@
 ## AIEntityFactory
-## 解析 JSON 中的 "ai" 字段，动态创建行为包（AIBehavior Node）并挂载到 Entity。
+## 解析 JSON 中的 "ai" 字段，动态创建 AIBehavior 节点并挂载到 Entity。
 ##
-## 新架构：behavior 主控模式，取消 movement/attack 的硬编码区分。
-## JSON 格式：
+## JSON 格式（新架构，Phase 模型）：
 ##   "ai": {
 ##     "behaviors": [
-##       { "type": "patrol_chase", "states": {...}, "transitions": [...] },
-##       { "type": "melee_attack", "states": {...} }
+##       {
+##         "type": "patrol_chase",        ← 可选，有 type 则复用注册子类
+##         "initial_phase": "patrol",     ← 可选，无则由子类 _ready 设置
+##         "phases": {
+##           "patrol": {
+##             "movement_mode_id": "walk",
+##             "attack_mode_id": "",
+##             "states": [
+##               { "type": "patrol", "patrol_range": 200.0 }
+##             ]
+##           },
+##           "chase": {
+##             "movement_mode_id": "chase",
+##             "attack_mode_id": "melee",
+##             "states": [
+##               { "type": "chase" },
+##               { "type": "melee", "attack_range": 80.0 }
+##             ]
+##           }
+##         },
+##         "transitions": [
+##           { "type": "distance", "from": "patrol", "to": "chase",
+##             "threshold": 200.0, "comparator": "less" },
+##           { "type": "distance", "from": "chase",  "to": "patrol",
+##             "threshold": 500.0, "comparator": "greater" }
+##         ]
+##       }
 ##     ]
 ##   }
 
 extends RefCounted
 
 # ══════════════════════════════════════════════════════════════
-# 统一注册表
+# 注册表
 # ══════════════════════════════════════════════════════════════
 
 const _BEHAVIOR_REGISTRY: Dictionary = {
 	"patrol_chase": preload("res://lib/ai/behaviors/patrol_chase_behavior.gd"),
 	"idle_chase":   preload("res://lib/ai/behaviors/idle_chase_behavior.gd"),
 	"guard_chase":  preload("res://lib/ai/behaviors/guard_chase_behavior.gd"),
-	"melee_attack": preload("res://lib/ai/behaviors/attack_behavior.gd"),
 }
 
 const _STATE_REGISTRY: Dictionary = {
@@ -57,49 +80,56 @@ static func build_ai(entity: Node, data: Dictionary) -> void:
 
 static func _build_behavior(cfg: Dictionary) -> AIBehavior:
 	var type: String = cfg.get("type", "")
-	var script = _BEHAVIOR_REGISTRY.get(type, null)
-	if script == null:
-		push_warning("AIEntityFactory: unknown behavior type '%s'." % type)
-		return null
+	var script = _BEHAVIOR_REGISTRY.get(type, null) if type != "" else null
 
-	var behavior: AIBehavior = script.new()
-	behavior.name = type  # 节点名即类型名，无需硬编码
+	var behavior: AIBehavior
+	if script != null:
+		behavior = script.new()
+		behavior.name = type
+	else:
+		# 无 type 或 type 未知：从零装配通用 AIBehavior
+		behavior = AIBehavior.new()
+		behavior.name = "behavior" if type == "" else type
 
-	# MovementBehaviorBase 子类：装配 states 和 transitions
-	if behavior is MovementBehaviorBase:
-		var mb := behavior as MovementBehaviorBase
-		var states_cfg: Dictionary = cfg.get("states", {})
-		for key in states_cfg:
-			var state := _build_state(states_cfg[key])
-			if state != null:
-				mb.states[key] = state
-		var transitions_cfg: Array = cfg.get("transitions", [])
-		if transitions_cfg.is_empty():
-			transitions_cfg = _default_transitions_for(type, cfg)
-		for t_cfg in transitions_cfg:
-			var transition := _build_transition(t_cfg)
-			if transition != null:
-				mb.transitions.append(transition)
+	# 装配 phases
+	var phases_cfg: Dictionary = cfg.get("phases", {})
+	for phase_name in phases_cfg:
+		var phase := _build_phase(phases_cfg[phase_name])
+		behavior.phases[phase_name] = phase
 
-	# AttackBehavior：装配 attack_state 和 attack_cooldown
-	elif behavior is AttackBehavior:
-		var ab := behavior as AttackBehavior
-		var states_cfg: Dictionary = cfg.get("states", {})
-		for key in states_cfg:
-			var state_cfg: Dictionary = states_cfg[key]
-			var state := _build_state(state_cfg)
-			if state == null:
-				continue
-			match key:
-				"melee":
-					ab.attack_state    = state as MeleeAttackState
-					ab.attack_cooldown = float(state_cfg.get("attack_cooldown", 1.5))
-				_: push_warning("AIEntityFactory: unknown state key '%s' in attack behavior." % key)
+	# 装配 transitions
+	var transitions_cfg: Array = cfg.get("transitions", [])
+	if transitions_cfg.is_empty():
+		transitions_cfg = _default_transitions_for(type, cfg)
+	for t_cfg in transitions_cfg:
+		var transition := _build_transition(t_cfg)
+		if transition != null:
+			behavior.transitions.append(transition)
+
+	# 显式 initial_phase（优先于子类 _ready 中的默认值）
+	var explicit_initial: String = cfg.get("initial_phase", "")
+	if explicit_initial != "":
+		behavior.initial_phase = explicit_initial
 
 	return behavior
 
 # ══════════════════════════════════════════════════════════════
-# 状态构建
+# Phase 构建
+# ══════════════════════════════════════════════════════════════
+
+static func _build_phase(cfg: Dictionary) -> Phase:
+	var phase := Phase.new()
+	phase.movement_mode_id = str(cfg.get("movement_mode_id", ""))
+	phase.attack_mode_id   = str(cfg.get("attack_mode_id",   ""))
+	var states_cfg: Array = cfg.get("states", [])
+	for s_cfg in states_cfg:
+		var state := _build_state(s_cfg)
+		if state != null:
+			phase.states.append(state)
+	return phase
+
+# ══════════════════════════════════════════════════════════════
+# State 构建
 # ══════════════════════════════════════════════════════════════
 
 static func _build_state(cfg: Dictionary) -> AIState:
@@ -110,23 +140,19 @@ static func _build_state(cfg: Dictionary) -> AIState:
 		return null
 
 	var state: AIState = script.new()
-	# 通用字段：所有 state 类型均支持
-	# attack_mode_id: 空字符串 = 禁止攻击，其他值 = 切换到对应 AttackMode，默认 "default"
-	state.attack_mode_id = str(cfg.get("attack_mode_id", "default"))
 	match type:
 		"patrol":
-			(state as PatrolState).patrol_range     = float(cfg.get("patrol_range",     200.0))
+			(state as PatrolState).patrol_range      = float(cfg.get("patrol_range", 200.0))
 		"guard":
-			(state as GuardState).guard_facing_right = bool(cfg.get("guard_facing_right", true))
-		"move_to":
-			pass  # target_x 由行为包在 setup 时注入
+			(state as GuardState).guard_facing_right  = bool(cfg.get("guard_facing_right", true))
 		"melee":
-			(state as MeleeAttackState).attack_range = float(cfg.get("attack_range", 80.0))
-			# attack_cooldown 由 AttackBehavior._on_setup() 写入 Entity，不再存于 MeleeAttackState
+			(state as MeleeAttackState).attack_range  = float(cfg.get("attack_range", 80.0))
+		"move_to", "idle", "chase":
+			pass  # 无静态配置，运行时注入
 	return state
 
 # ══════════════════════════════════════════════════════════════
-# 转换构建
+# Transition 构建
 # ══════════════════════════════════════════════════════════════
 
 static func _build_transition(cfg: Dictionary) -> AITransition:
@@ -137,8 +163,8 @@ static func _build_transition(cfg: Dictionary) -> AITransition:
 		return null
 
 	var t: AITransition = script.new()
-	t.from_state = str(cfg.get("from", ""))
-	t.to_state   = str(cfg.get("to",   ""))
+	t.from_phase = str(cfg.get("from", ""))
+	t.to_phase   = str(cfg.get("to",   ""))
 
 	match type:
 		"distance":
@@ -154,7 +180,7 @@ static func _build_transition(cfg: Dictionary) -> AITransition:
 	return t
 
 # ══════════════════════════════════════════════════════════════
-# 默认转换生成（向后兼容回退）
+# 默认 Transition 生成（向后兼容，无 phases/transitions 字段时回退）
 # ══════════════════════════════════════════════════════════════
 
 static func _default_transitions_for(behavior_type: String, cfg: Dictionary) -> Array:

@@ -17,16 +17,21 @@ extends Resource
 ## 攻击冷却时间（s）。
 @export var attack_cooldown: float = 0.5
 
+## 攻击预备时间（s）。从 start_windup() 到实际命中的延迟。0 = 无预备。
+@export var windup: float = 0.0
+
 ## 扇形攻击张角（弧度）。PI = 180°，TAU = 360°。
 @export var attack_angle: float = PI
 
 func _init(
-	p_damage:         int   = 10,
-	p_attack_range:   float = 40.0,
+	p_damage:          int   = 10,
+	p_attack_range:    float = 40.0,
 	p_attack_cooldown: float = 0.5,
-	p_attack_angle:   float = PI
+	p_windup:          float = 0.0,
+	p_attack_angle:    float = PI
 ) -> void:
 	damage          = p_damage
 	attack_range    = p_attack_range
 	attack_cooldown = p_attack_cooldown
+	windup          = p_windup
 	attack_angle    = p_attack_angle

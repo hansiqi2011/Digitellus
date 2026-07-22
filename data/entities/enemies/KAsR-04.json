@@ -10,13 +10,13 @@
     "combat": {
         "attack": 20,
         "defense": 10,
-        "attack_range": 100.0,
         "modes": {
             "melee": {
                 "damage": 20,
                 "attack_range": 100.0,
                 "attack_cooldown": 1.5,
-                "attack_angle": "PI"
+                "attack_angle": "PI / 2",
+                "windup": 0.4
             }
         },
         "default_mode": "melee"
@@ -37,10 +37,27 @@
         "behaviors": [
             {
                 "type": "guard_chase",
-                "states": {
-                    "guard":   { "type": "guard",   "guard_facing_right": false, "attack_mode_id": "" },
-                    "chase":   { "type": "chase",   "attack_mode_id": "melee" },
-                    "move_to": { "type": "move_to", "attack_mode_id": "" }
+                "phases": {
+                    "guard": {
+                        "movement_mode_id": "guard",
+                        "states": [
+                            { "type": "guard", "guard_facing_right": false }
+                        ]
+                    },
+                    "chase": {
+                        "movement_mode_id": "chase",
+                        "attack_mode_id": "melee",
+                        "states": [
+                            { "type": "chase" },
+                            { "type": "melee", "attack_range": 100.0 }
+                        ]
+                    },
+                    "move_to": {
+                        "movement_mode_id": "move_to",
+                        "states": [
+                            { "type": "move_to" }
+                        ]
+                    }
                 },
                 "transitions": [
                     { "type": "hit",      "from": "guard",   "to": "chase" },
@@ -50,12 +67,6 @@
                       "arrival_threshold": 8.0 },
                     { "type": "hit",      "from": "move_to", "to": "chase" }
                 ]
-            },
-            {
-                "type": "melee_attack",
-                "states": {
-                    "melee": { "type": "melee", "attack_range": 100.0 }
-                }
             }
         ]
     }

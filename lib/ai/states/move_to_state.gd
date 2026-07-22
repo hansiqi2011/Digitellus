@@ -1,8 +1,8 @@
 class_name MoveToState
 extends AIState
 
-## 移动到目标点决策器（Resource）。
-## 引导宿主朝 target_x 水平移动，返回移动方向。
+## 移动到目标点行为（Resource）。
+## 引导宿主朝 target_x 水平移动，直接写入 entity.dir。
 ##
 ## 注意：到达判定由 ArrivedTransition 负责，此类职责仅限于
 ## "计算朝目标点的移动方向"，与具体场景语义（返回守卫点等）无关。
@@ -22,15 +22,24 @@ const _COLOR_MOVE_TO:     Color = Color(0.9, 0.6, 0.1, 0.5)
 const _COLOR_MOVE_TO_RIM: Color = Color(0.9, 0.6, 0.1, 0.9)
 
 # ══════════════════════════════════════════════════════════════
-# 接口实现
+# AIState 接口
 # ══════════════════════════════════════════════════════════════
 
-func get_dir(host_position: Vector2) -> float:
-	var dx := target_x - host_position.x
-	# 极近时停止（ArrivedTransition 会在同帧触发状态切换）
+func tick(_delta: float, entity: Entity) -> void:
+	var dx := target_x - entity.global_position.x
+	# 极近时停止（ArrivedTransition 会在同帧触发 Phase 切换）
 	if abs(dx) < 1.0:
-		return 0.0
-	return sign(dx)
+		return
+	var d: float = sign(dx)
+	entity.dir += d
+	if d > 0.0:
+		entity.facing_right = true
+	elif d < 0.0:
+		entity.facing_right = false
+
+# ══════════════════════════════════════════════════════════════
+# Debug Draw
+# ══════════════════════════════════════════════════════════════
 
 func draw_debug(canvas: CanvasItem, host_position: Vector2) -> void:
 	var local_x := target_x - host_position.x
