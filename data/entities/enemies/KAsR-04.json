@@ -15,7 +15,7 @@
                 "damage": 20,
                 "range": 100.0,
                 "cooldown": 1.5,
-                "windup": 0.4,
+                "windup": 0.3,
                 "swing": 0.2,
                 "attack_angle": "PI / 2"
             }
