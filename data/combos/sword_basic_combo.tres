@@ -1,0 +1,69 @@
+[gd_resource type="Resource" script_class="ComboGraph" format=3 uid="uid://b41yh8i4ija8c"]
+
+[ext_resource type="Script" uid="uid://csc0kkfpypmkh" path="res://lib/combo/ComboGraph.gd" id="1_63sta"]
+[ext_resource type="Script" uid="uid://de4bpws7xmfaw" path="res://lib/combo/ComboNode.gd" id="1_nqlp6"]
+[ext_resource type="Script" uid="uid://dgpxsc7um7gcc" path="res://lib/combo/ConditionGroup.gd" id="2_ja517"]
+[ext_resource type="Script" uid="uid://crq682pwpl2d1" path="res://lib/combo/ComboEffect.gd" id="2_pgpnh"]
+[ext_resource type="Script" uid="uid://bdm4k13oyvspi" path="res://lib/combo/ComboCondition.gd" id="3_vqw1x"]
+[ext_resource type="Script" uid="uid://4lhq5sohovf4" path="res://lib/combo/conditions/AttackIdCondition.gd" id="4_uyhm8"]
+[ext_resource type="Script" uid="uid://d3p5h0pjqyh56" path="res://lib/combo/conditions/AlwaysCondition.gd" id="4_x8s1a"]
+[ext_resource type="Script" uid="uid://cc10m5ycir1vv" path="res://lib/combo/effects/StunEffect.gd" id="7_r3d08"]
+[ext_resource type="Script" uid="uid://oo1vfkf6bekv" path="res://lib/combo/effects/DebugPrintEffect.gd" id="7_uyhm8"]
+[ext_resource type="Script" uid="uid://clddyeqt0mlfp" path="res://lib/KnockbackData.gd" id="8_3o035"]
+[ext_resource type="Script" uid="uid://dqywyqq1m27m0" path="res://lib/combo/effects/KnockbackEffect.gd" id="9_hvflf"]
+
+[sub_resource type="Resource" id="Resource_3o035"]
+script = ExtResource("4_uyhm8")
+expected_id = "thrust"
+metadata/_custom_type_script = "uid://4lhq5sohovf4"
+
+[sub_resource type="Resource" id="Resource_r3d08"]
+script = ExtResource("2_ja517")
+conditions = Array[ExtResource("3_vqw1x")]([SubResource("Resource_3o035")])
+metadata/_custom_type_script = "uid://dgpxsc7um7gcc"
+
+[sub_resource type="Resource" id="Resource_66mdy"]
+script = ExtResource("7_uyhm8")
+
+[sub_resource type="Resource" id="Resource_uyhm8"]
+script = ExtResource("7_r3d08")
+duration = 1.0
+metadata/_custom_type_script = "uid://cc10m5ycir1vv"
+
+[sub_resource type="Resource" id="Resource_hvflf"]
+script = ExtResource("8_3o035")
+type = "launch"
+force_x = 0.0
+force_y = -10.0
+duration = 5.0
+metadata/_custom_type_script = "uid://clddyeqt0mlfp"
+
+[sub_resource type="Resource" id="Resource_5d7y3"]
+script = ExtResource("9_hvflf")
+knockback = SubResource("Resource_hvflf")
+metadata/_custom_type_script = "uid://dqywyqq1m27m0"
+
+[sub_resource type="Resource" id="Resource_ljyes"]
+script = ExtResource("1_nqlp6")
+conditions = Array[ExtResource("2_ja517")]([SubResource("Resource_r3d08")])
+effects = Array[ExtResource("2_pgpnh")]([SubResource("Resource_66mdy"), SubResource("Resource_uyhm8"), SubResource("Resource_5d7y3")])
+metadata/_custom_type_script = "uid://de4bpws7xmfaw"
+
+[sub_resource type="Resource" id="Resource_jo7o4"]
+script = ExtResource("4_x8s1a")
+
+[sub_resource type="Resource" id="Resource_v4kt2"]
+script = ExtResource("2_ja517")
+conditions = Array[ExtResource("3_vqw1x")]([SubResource("Resource_jo7o4")])
+
+[sub_resource type="Resource" id="Resource_otqk0"]
+script = ExtResource("1_nqlp6")
+conditions = Array[ExtResource("2_ja517")]([SubResource("Resource_v4kt2")])
+children = Array[ExtResource("1_nqlp6")]([SubResource("Resource_ljyes")])
+metadata/_custom_type_script = "uid://de4bpws7xmfaw"
+
+[resource]
+resource_name = "sword_combo_graph"
+script = ExtResource("1_63sta")
+root = SubResource("Resource_otqk0")
+metadata/_custom_type_script = "uid://csc0kkfpypmkh"
