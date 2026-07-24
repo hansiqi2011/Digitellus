@@ -2,12 +2,57 @@
     "weapon_type": "lance",
     "name": "骑枪",
     "damage": 15,
-    "range": 100.0,
-    "attack_angle": "PI / 6",
+    "range": 110.0,
+    "attack_angle": "PI / 4",
     "cooldown": 1.2,
     "windup": 0.15,
     "swing": 0.18,
+    "parried": 1.0,
     "weight": "heavy",
     "edge_type": "sharp",
-    "data_speed_damage_scale": 0.05
+    "data_speed_damage_scale": 0.05,
+    "knockback": {
+        "type": "launch",
+        "force_x": 500.0,
+        "force_y": -300.0,
+        "duration": 0.3
+    },
+    "attacks": {
+        "slash_down": {
+            "damage": 22,
+            "range": 100.0,
+            "attack_angle": "PI / 4",
+            "cooldown": 1.4,
+            "windup": 0.20,
+            "swing": 0.18,
+            "parried": 1.1,
+            "knockback": { "type": "horizontal", "force_x": 400.0, "duration": 0.25 }
+        },
+        "slash_horizontal": {
+            "damage": 15,
+            "range": 110.0,
+            "attack_angle": "PI / 3",
+            "cooldown": 1.2,
+            "windup": 0.15,
+            "swing": 0.18,
+            "parried": 1.0,
+            "knockback": { "type": "horizontal", "force_x": 350.0, "duration": 0.2 }
+        },
+        "thrust": {
+            "damage": 18,
+            "range": 140.0,
+            "attack_angle": "PI / 8",
+            "cooldown": 1.3,
+            "windup": 0.18,
+            "swing": 0.16,
+            "parried": 1.0,
+            "knockback": {
+                "type": "launch",
+                "force_x": 500.0,
+                "force_y": -300.0,
+                "duration": 0.3
+            }
+        }
+    },
+    "combo": "res://data/combos/lance_basic_combo.tres"
 }

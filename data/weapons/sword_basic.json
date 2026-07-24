@@ -7,6 +7,45 @@
     "cooldown": 0.3,
     "windup": 0.0,
     "swing": 0.12,
+    "parried": 0.6,
     "weight": "light",
-    "edge_type": "sharp"
+    "edge_type": "sharp",
+    "knockback": {
+        "type": "horizontal",
+        "force_x": 250.0,
+        "duration": 0.15
+    },
+    "attacks": {
+        "slash_horizontal": {
+            "damage": 20,
+            "range": 80.0,
+            "attack_angle": "PI / 2",
+            "cooldown": 0.3,
+            "windup": 0.0,
+            "swing": 0.12,
+            "parried": 0.6,
+            "knockback": { "type": "horizontal", "force_x": 250.0, "duration": 0.15 }
+        },
+        "slash_down": {
+            "damage": 25,
+            "range": 70.0,
+            "attack_angle": "PI / 3",
+            "cooldown": 0.4,
+            "windup": 0.08,
+            "swing": 0.14,
+            "parried": 0.7,
+            "knockback": { "type": "horizontal", "force_x": 300.0, "duration": 0.2 }
+        },
+        "thrust": {
+            "damage": 15,
+            "range": 110.0,
+            "attack_angle": "PI / 6",
+            "cooldown": 0.35,
+            "windup": 0.05,
+            "swing": 0.10,
+            "parried": 0.5,
+            "knockback": { "type": "horizontal", "force_x": 400.0, "duration": 0.25 }
+        }
+    },
+    "combo": "res://data/combos/sword_basic_combo.tres"
 }
