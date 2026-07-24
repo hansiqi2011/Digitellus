@@ -30,17 +30,27 @@ extends Resource
 ## 扇形攻击张角（弧度）。PI = 180°，TAU = 360°。
 @export var angle: float = PI
 
+## 被格挡后的硬直时间（s）。通常长于 cooldown，是格挡的核心收益。
+@export var parried_duration: float = 0.8
+
+## 击退效果。null = 不击退。
+@export var knockback: KnockbackData = null
+
 func _init(
-	p_damage:   int   = 10,
-	p_range:    float = 40.0,
-	p_cooldown: float = 0.5,
-	p_windup:   float = 0.0,
-	p_swing:    float = 0.1,
-	p_angle:    float = PI
+	p_damage:           int          = 10,
+	p_range:            float        = 40.0,
+	p_cooldown:         float        = 0.5,
+	p_windup:           float        = 0.0,
+	p_swing:            float        = 0.1,
+	p_angle:            float        = PI,
+	p_parried_duration: float        = 0.8,
+	p_knockback:        KnockbackData = null
 ) -> void:
-	damage   = p_damage
-	range    = p_range
-	cooldown = p_cooldown
-	windup   = p_windup
-	swing    = p_swing
-	angle    = p_angle
+	damage           = p_damage
+	range            = p_range
+	cooldown         = p_cooldown
+	windup           = p_windup
+	swing            = p_swing
+	angle            = p_angle
+	parried_duration = p_parried_duration
+	knockback        = p_knockback

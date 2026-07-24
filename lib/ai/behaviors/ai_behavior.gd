@@ -58,6 +58,9 @@ func setup_behavior(entity: Entity, cfg: Dictionary) -> void:
 func tick_physics(delta: float) -> void:
 	if _entity == null or _current_phase == null:
 		return
+	# 硬直期间：暂停所有 AI 行为（不移动、不攻击）
+	if _entity._stun_timer > 0.0:
+		return
 	# 1. 评估 transitions
 	_evaluate_transitions(delta)
 	# 2. 并行执行当前 Phase 的所有 states（无条件）

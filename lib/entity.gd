@@ -81,12 +81,28 @@ var _current_attack_mode_name: String = ""
 var _current_attack_mode: AttackMode = null   # 当前激活的 AttackMode 引用
 var DEFAULT_ATTACK_MODE: String = ""
 
-# ── 战斗：攻击流程状态机 ──────────────────────────────────────
-enum AttackPhase { IDLE, WINDUP, SWING, COOLDOWN }
-var _attack_phase: AttackPhase = AttackPhase.IDLE
+# ── 实体状态机 ───────────────────────────────────────────────
+## 描述实体当前处于什么行动状态。
+## 不局限于攻击流程，也包含硬直、被格挡等非攻击状态。
+enum EntityState {
+	IDLE,
+	WINDUP,
+	SWING,
+	COOLDOWN,
+	PARRIED,
+	STUNNED
+}
+var _attack_phase: EntityState = EntityState.IDLE
 var _attack_phase_timer: float = 0.0
 ## 本次 SWING 期间已命中的目标列表，SWING 结束时清空，防止同一目标多次命中。
 var _hit_targets: Array = []
+
+## 硬直状态：_stun_timer > 0 时锁定所有输入和攻击流程。
+var _stun_timer: float = 0.0
+
+## 击退状态：剩余时间 > 0 时无法自主移动。
+var _knockback_timer: float = 0.0
+var _knockback_velocity: Vector2 = Vector2.ZERO
 
 ## 全局开关：是否输出命中事件日志。
 static var hit_area_log_enabled: bool = false
@@ -144,18 +160,25 @@ func _draw_attack_range() -> void:
 
 	# 内层扇形（进度指示）
 	match _attack_phase:
-		AttackPhase.WINDUP:
+		EntityState.WINDUP:
 			if _current_attack_mode.windup > 0.0:
 				var progress := 1.0 - clampf(_attack_phase_timer / _current_attack_mode.windup, 0.0, 1.0)
 				_draw_sector(_attack_debug_node, arc_from, arc_to, r * progress,
 					Color(1.0, 0.8, 0.0, _HIT_AREA_ALPHA_ACTIVE), steps)  # 黄色：预备中
-		AttackPhase.SWING:
+		EntityState.SWING:
 			_draw_sector(_attack_debug_node, arc_from, arc_to, r,
 				Color(1.0, 0.0, 0.0, _HIT_AREA_ALPHA_ACTIVE), steps)      # 红色：命中有效期
-		AttackPhase.COOLDOWN:
+		EntityState.COOLDOWN:
 			var progress := clampf(_attack_phase_timer / _current_attack_mode.cooldown, 0.0, 1.0)
 			_draw_sector(_attack_debug_node, arc_from, arc_to, r * progress,
 				Color(0.5, 0.5, 0.5, _HIT_AREA_ALPHA_ACTIVE), steps)      # 灰色：冷却中
+		EntityState.PARRIED:
+			var progress := clampf(_attack_phase_timer / _current_attack_mode.parried_duration, 0.0, 1.0)
+			_draw_sector(_attack_debug_node, arc_from, arc_to, r * progress,
+				Color(0.6, 0.6, 0.6, _HIT_AREA_ALPHA_ACTIVE), steps)      # 灰色：被格挡硬直，逐渐缩小
+		EntityState.STUNNED:
+			_draw_sector(_attack_debug_node, arc_from, arc_to, r,
+				Color(0.5, 0.0, 0.8, _HIT_AREA_ALPHA_ACTIVE), steps)      # 紫色：硬直中
 
 	_attack_debug_node.draw_arc(Vector2.ZERO, r, arc_from, arc_to, steps, rim, 1.5)
 	_attack_debug_node.draw_line(Vector2.ZERO, Vector2(cos(arc_from), sin(arc_from)) * r, rim, 1.5)
@@ -183,25 +206,57 @@ func _physics_process(delta: float) -> void:
 	_jumped_this_frame = false
 
 func _tick_attack_phase(delta: float) -> void:
+	# 硬直：计时，期间不推进攻击状态机
+	if _stun_timer > 0.0:
+		_stun_timer -= delta
+		if _stun_timer <= 0.0:
+			_stun_timer = 0.0
+			_attack_phase = EntityState.IDLE
+		return
 	match _attack_phase:
-		AttackPhase.WINDUP:
+		EntityState.WINDUP:
 			_attack_phase_timer -= delta
 			if _attack_phase_timer <= 0.0:
-				_attack_phase_timer = _current_attack_mode.swing
-				_attack_phase = AttackPhase.SWING
-				_hit_targets.clear()
-		AttackPhase.SWING:
+				# 检测格挡：扫描范围内是否有处于 SWING 阶段的敌对实体
+				var parry_source := _check_parry()
+				if parry_source != null:
+					print("[Parry] [%s] parried [%s] — %s → PARRIED, %s → SWING" % [
+						name, parry_source.name,
+						parry_source.name, name
+					])
+					parry_source._enter_parried()
+					_attack_phase_timer = _current_attack_mode.swing
+					_attack_phase = EntityState.SWING
+					_hit_targets.clear()
+					_on_swing_start()
+					_on_parry_success()
+				else:
+					_attack_phase_timer = _current_attack_mode.swing
+					_attack_phase = EntityState.SWING
+					_hit_targets.clear()
+					_on_swing_start()
+		EntityState.SWING:
 			_execute_attack_frame()
 			_attack_phase_timer -= delta
 			if _attack_phase_timer <= 0.0:
-				_attack_phase_timer = _current_attack_mode.cooldown
-				_attack_phase = AttackPhase.COOLDOWN
 				_hit_targets.clear()
-		AttackPhase.COOLDOWN:
+				_on_swing_ended()
+				if _attack_phase == EntityState.SWING:
+					_attack_phase_timer = _current_attack_mode.cooldown
+					_attack_phase = EntityState.COOLDOWN
+		EntityState.COOLDOWN:
 			_attack_phase_timer -= delta
 			if _attack_phase_timer <= 0.0:
 				_attack_phase_timer = 0.0
-				_attack_phase = AttackPhase.IDLE
+				_attack_phase = EntityState.IDLE
+		EntityState.PARRIED:
+			_attack_phase_timer -= delta
+			if _attack_phase_timer <= 0.0:
+				_attack_phase_timer = 0.0
+				_attack_phase = EntityState.IDLE
+		EntityState.STUNNED:
+			# STUNNED 由 _stun_timer 驱动（在函数顶部处理），此分支不应被执行
+			pass
 
 # ══════════════════════════════════════════════════════════════
 # ACTION API
@@ -219,6 +274,15 @@ func do_jump(wants_jump: bool = false) -> void:
 		_jumped_this_frame = true
 
 func do_horizontal_move(delta: float) -> void:
+	# 击退状态：用冲量速度覆盖正常移动，不响应 dir 输入
+	if _knockback_timer > 0.0:
+		_knockback_timer -= delta
+		velocity.x = _knockback_velocity.x
+		if _knockback_velocity.y != 0.0:
+			velocity.y = _knockback_velocity.y
+			_knockback_velocity.y = 0.0  # 垂直冲量只施加一帧
+		return
+
 	var on_ground := is_on_floor() and not _jumped_this_frame
 	var mode := get_movement_mode_resource(_current_mode_name)
 
@@ -274,22 +338,105 @@ func get_attack_mode_resource(mode_name: String) -> AttackMode:
 # ATTACK EXECUTION
 # ══════════════════════════════════════════════════════════════
 
+## 双向扇形点测试：检测是否有处于 WINDUP 的敌对实体与自己的攻击扇形相交。
+## 触发语义：自己（格挡方）WINDUP 归零瞬间，对方（被格挡方）正在 WINDUP 中，
+##            双方武器将要相撞 → 对方攻击被提前打断，进入 PARRIED。
+## 条件：
+##   1. 对方处于 WINDUP 阶段
+##   2. 对方圆心在自己的攻击扇形内（自己能打到对方）
+##   3. 自己圆心在对方的攻击扇形内（对方能打到自己）
+## 三条件同时满足 → 触发格挡。
+## 返回第一个满足条件的 Entity，或 null。
+func _check_parry() -> Entity:
+	if _current_attack_mode == null:
+		return null
+	_attack_shape.radius = _current_attack_mode.range
+	var query := PhysicsShapeQueryParameters2D.new()
+	query.shape          = _attack_shape
+	query.transform      = Transform2D(0.0, global_position)
+	query.collision_mask = hit_area_mask
+	query.exclude        = [get_rid()]
+	var hits := get_world_2d().direct_space_state.intersect_shape(query)
+	for hit in hits:
+		var body := hit["collider"] as Entity
+		if body == null:
+			continue
+		# 对方必须处于 WINDUP（即将挥击，尚未命中）
+		if body._attack_phase != EntityState.WINDUP:
+			continue
+		if body._current_attack_mode == null:
+			continue
+		# 条件2：对方在自己扇形内（自己能打到对方）
+		var c2 := _is_in_attack_sector(body.global_position, _current_attack_mode, global_position, facing_right)
+		# 条件3：自己在对方扇形内（对方能打到自己）
+		var c3 := _is_in_attack_sector(global_position, body._current_attack_mode, body.global_position, body.facing_right)
+		print("[Parry?] [%s] checking [%s]: in_windup=%s, c2(self→body)=%s, c3(body→self)=%s" % [
+			name, body.name,
+			body._attack_phase == EntityState.WINDUP,
+			c2, c3
+		])
+		if not c2:
+			continue
+		if not c3:
+			continue
+		return body
+	return null
+
+## 判断点 target_pos 是否在攻击扇形内。
+## origin：扇形圆心；mode：攻击参数；facing_right：朝向。
+static func _is_in_attack_sector(
+	target_pos: Vector2,
+	mode: AttackMode,
+	origin: Vector2,
+	src_facing_right: bool
+) -> bool:
+	var to := target_pos - origin
+	if to.length() > mode.range:
+		return false
+	if to.length_squared() == 0.0:
+		return true  # 完全重叠视为在扇形内
+	var facing_dir := Vector2.RIGHT if src_facing_right else Vector2.LEFT
+	var angle := facing_dir.angle_to(to.normalized())
+	return abs(angle) <= mode.angle * 0.5
+
+## 进入 PARRIED 状态（被格挡）。子类可 override 以触发动画/音效。
+func _enter_parried() -> void:
+	_attack_phase_timer = _current_attack_mode.parried_duration if _current_attack_mode != null else 0.8
+	_attack_phase = EntityState.PARRIED
+	_hit_targets.clear()
+
+## 成功格挡对方后的回调（我方 WINDUP→SWING 成功，对方进入 PARRIED）。
+## 子类可 override 以触发格挡成功动画/音效。
+func _on_parry_success() -> void:
+	pass
+
+## SWING 阶段开始时的回调。子类可 override（如 ComboController 重置命中标志）。
+func _on_swing_start() -> void:
+	pass
+
+## SWING 阶段结束时的回调。
+## 子类（Player）override 以消费连招缓冲、决定接续还是进入 COOLDOWN。
+## 默认实现什么都不做（走 _tick_attack_phase 中的默认 COOLDOWN 分支）。
+func _on_swing_ended() -> void:
+	pass
+
 ## 统一攻击入口：仅在 IDLE 且允许攻击时启动流程。
 ## 子类可 override 以注入额外前置逻辑（如记录 swing_velocity）。
 func try_attack() -> void:
 	if not ALLOW_ATTACK:
 		return
-	if _attack_phase != AttackPhase.IDLE:
+	if _attack_phase != EntityState.IDLE:
+		return
+	if _stun_timer > 0.0:
 		return
 	if _current_attack_mode == null:
 		return
 	if _current_attack_mode.windup > 0.0:
 		_attack_phase_timer = _current_attack_mode.windup
-		_attack_phase = AttackPhase.WINDUP
+		_attack_phase = EntityState.WINDUP
 	else:
-		# 无预备：直接进入 SWING
 		_attack_phase_timer = _current_attack_mode.swing
-		_attack_phase = AttackPhase.SWING
+		_attack_phase = EntityState.SWING
 		_hit_targets.clear()
 
 ## SWING 期间每帧调用：扫描范围内目标，跳过已命中者。
@@ -319,11 +466,40 @@ func _execute_attack_frame() -> void:
 		_hit_targets.append(body)
 		_on_hit(body)
 
-## 命中回调虚方法。基类默认用 attack 属性造成伤害。
+## 命中回调虚方法。基类默认用 attack 属性造成伤害，并应用击退。
 ## Player override 以转发给 Weapon.on_hit()。
 func _on_hit(body: Node2D) -> void:
 	if body is Entity:
 		(body as Entity).take_damage(attack, null)
+	_apply_knockback_to(body, _current_attack_mode.knockback if _current_attack_mode != null else null)
+
+## 将击退效果施加到目标。knockback_data 为 null 时不击退。
+## 子类（Player）可在 _on_hit() 中改用连招节点的 override 值后再调此方法。
+func _apply_knockback_to(target: Node2D, knockback_data: KnockbackData) -> void:
+	if knockback_data == null:
+		return
+	if not target is Entity:
+		return
+	(target as Entity).apply_knockback(knockback_data, facing_right)
+
+## 接受击退冲量，进入击退状态。
+func apply_knockback(data: KnockbackData, source_facing_right: bool) -> void:
+	var dir_x := 1.0 if source_facing_right else -1.0
+	_knockback_velocity = Vector2(data.force_x * dir_x, 0.0)
+	if data.type == "launch":
+		_knockback_velocity.y = data.force_y
+	_knockback_timer = data.duration
+
+## 施加硬直：锁定输入和攻击流程，物理照常运行。
+## 强制中断当前攻击状态（进入 STUNNED），硬直结束后回到 IDLE。
+func apply_stun(duration: float) -> void:
+	if duration <= 0.0:
+		return
+	# 中断当前攻击流程
+	_attack_phase = EntityState.STUNNED
+	_attack_phase_timer = 0.0
+	_hit_targets.clear()
+	_stun_timer = duration
 
 ## 保留向后兼容。
 func do_attack() -> void:
@@ -398,10 +574,12 @@ func _format_hud_field(field: String) -> String:
 		"spd_x":     return "  spd-x:   %.0f" % velocity.x
 		"spd_y":     return "  spd-y:   %.0f" % velocity.y
 		"atk_phase":
-			var phase_name: String = AttackPhase.keys()[_attack_phase]
-			if _attack_phase == AttackPhase.IDLE:
-				return "  atk:     idle"
-			return "  atk:     %s (%.2fs)" % [phase_name.to_lower(), _attack_phase_timer]
+			var phase_name: String = EntityState.keys()[_attack_phase]
+			if _attack_phase == EntityState.IDLE:
+				return "  state:   idle"
+			if _attack_phase == EntityState.STUNNED:
+				return "  state:   stunned (%.2fs)" % _stun_timer
+			return "  state:   %s (%.2fs)" % [phase_name.to_lower(), _attack_phase_timer]
 		_:
 			var val = get(field)
 			if val != null:

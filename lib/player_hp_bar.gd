@@ -33,6 +33,11 @@ func _process(_delta: float) -> void:
 func _on_hit_received(_src) -> void:
 	if _fill_style == null:
 		return
+	# 死亡时立即清零并保持红色，不启动渐变（游戏即将暂停）
+	if _player != null and not _player.is_alive:
+		value = 0.0
+		_fill_style.bg_color = COLOR_HIT
+		return
 	_fill_style.bg_color = COLOR_HIT
 	var tween := create_tween()
 	tween.tween_property(_fill_style, "bg_color", COLOR_MID,    0.2)
