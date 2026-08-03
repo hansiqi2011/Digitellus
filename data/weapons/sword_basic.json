@@ -47,5 +47,14 @@
             "knockback": { "type": "horizontal", "force_x": 400.0, "duration": 0.25 }
         }
     },
-    "combo": "res://data/combos/sword_basic_combo.tres"
+    "combo": "res://data/combos/sword_basic_combo.tres",
+    "affinity": {
+        "unlock_threshold": 100.0,
+        "sources": {
+            "per_use":    1.0,
+            "per_damage": 0.2,
+            "per_combo":  5.0,
+            "per_kill":   15.0
+        }
+    }
 }

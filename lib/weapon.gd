@@ -36,6 +36,10 @@ var attacks: Dictionary = {}
 ## null = 无连招（普通单击攻击）。
 var combo_graph: ComboGraph = null
 
+## 适配度系统。由 _apply_config() 从 JSON 的 affinity 字段构建。
+## null = 该武器不积累适配度（无解锁功能）。
+var affinity: WeaponAffinity = null
+
 # ══════════════════════════════════════════════════════════════
 # 命中回调（虚方法）
 # ══════════════════════════════════════════════════════════════
@@ -92,6 +96,26 @@ func _apply_config(data: Dictionary) -> void:
 			combo_graph = load(combo_path) as ComboGraph
 		elif combo_path != "":
 			push_warning("Weapon: combo graph not found at '%s'" % combo_path)
+
+	# 解析适配度配置
+	if data.has("affinity"):
+		affinity = _parse_affinity(data["affinity"])
+
+## 从 JSON 字典构建 WeaponAffinity，或返回 null。
+static func _parse_affinity(cfg) -> WeaponAffinity:
+	if cfg == null or not cfg is Dictionary:
+		return null
+	var wa := WeaponAffinity.new()
+	if cfg.has("unlock_threshold"):
+		wa.unlock_threshold = float(cfg["unlock_threshold"])
+	var src_cfg: Dictionary = cfg.get("sources", {})
+	var src := AffinitySourceConfig.new()
+	if src_cfg.has("per_use"):    src.per_use    = float(src_cfg["per_use"])
+	if src_cfg.has("per_damage"): src.per_damage = float(src_cfg["per_damage"])
+	if src_cfg.has("per_combo"):  src.per_combo  = float(src_cfg["per_combo"])
+	if src_cfg.has("per_kill"):   src.per_kill   = float(src_cfg["per_kill"])
+	wa.sources = src
+	return wa
 
 ## 从 JSON 字典构建 KnockbackData，或返回 null。
 static func _parse_knockback(cfg) -> KnockbackData:

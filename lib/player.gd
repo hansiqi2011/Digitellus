@@ -247,6 +247,14 @@ func _on_hit(body: Node2D) -> void:
 	else:
 		target_entity.take_damage(dealt, null)
 
+	# 适配度：造成伤害
+	if _weapon != null and _weapon.affinity != null:
+		_weapon.affinity.on_damage_dealt(dealt)
+
+	# 适配度：击杀
+	if not target_entity.is_alive and _weapon != null and _weapon.affinity != null:
+		_weapon.affinity.on_kill()
+
 	# 通知连招控制器命中
 	_combo.on_hit_registered()
 
@@ -283,6 +291,9 @@ func _on_swing_ended() -> void:
 		# 连招接续：执行节点效果（含 CancelWindupEffect）
 		next_node.apply_effects(ctx)
 		_apply_combo_node(next_node, ctx)
+		# 适配度：连招节点成功接续
+		if _weapon != null and _weapon.affinity != null:
+			_weapon.affinity.on_combo_advanced()
 	else:
 		# 不是合法后继 → 普通攻击
 		_combo.reset()
@@ -297,6 +308,9 @@ func _on_swing_ended() -> void:
 func _start_attack(attack_id: String, use_combo: bool = true) -> void:
 	if _weapon == null:
 		return
+	# 适配度：使用武器
+	if _weapon.affinity != null:
+		_weapon.affinity.on_weapon_used()
 	# 构建触发 HitContext
 	var ctx := HitContext.new()
 	ctx.attacker  = self
