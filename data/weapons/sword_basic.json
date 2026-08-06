@@ -49,7 +49,11 @@
     },
     "combo": "res://data/combos/sword_basic_combo.tres",
     "affinity": {
-        "unlock_threshold": 100.0,
+        "unlock_threshold":      100.0,
+        "auto_unlock_count":     5,
+        "accidental_base_prob":  0.05,
+        "accidental_prob_step":  0.10,
+        "accidental_max_prob":   0.60,
         "sources": {
             "per_use":    1.0,
             "per_damage": 0.2,

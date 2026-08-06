@@ -37,6 +37,9 @@ var _current_direction: String = ""
 ## 每项：{ "attack_id": String, "direction": String }
 var _attack_queue: Array = []
 
+## 头顶意外触发提示节点（场景中的 AccidentalComboHint 子节点）。
+var _accidental_hint: AccidentalComboHint = null
+
 # ══════════════════════════════════════════════════════════════
 # LIFECYCLE
 # ══════════════════════════════════════════════════════════════
@@ -60,6 +63,9 @@ func _ready() -> void:
 
 	if weapon_id != "":
 		_equip_weapon_internal(weapon_id)
+
+	# 查找或创建意外触发提示节点
+	_accidental_hint = _find_or_create_accidental_hint()
 
 	print("player.gd ready")
 
@@ -110,6 +116,7 @@ func _equip_weapon_internal(new_weapon_id: String) -> void:
 		if attack_id != "default":
 			register_attack_mode(attack_id, _weapon.attacks[attack_id])
 	_combo.set_graph(_weapon.combo_graph)
+	_combo.set_affinity(_weapon.affinity)
 
 # ══════════════════════════════════════════════════════════════
 # PHYSICS LOOP
@@ -294,6 +301,11 @@ func _on_swing_ended() -> void:
 		# 适配度：连招节点成功接续
 		if _weapon != null and _weapon.affinity != null:
 			_weapon.affinity.on_combo_advanced()
+		# 视觉提示：意外触发时显示灯泡
+		if _combo.last_was_accidental and _accidental_hint != null:
+			_accidental_hint.show_hint()
+		# 连招节点触发占位动画
+		_on_combo_node_triggered(next_node, _combo.last_was_accidental)
 	else:
 		# 不是合法后继 → 普通攻击
 		_combo.reset()
@@ -340,6 +352,11 @@ func _start_attack(attack_id: String, use_combo: bool = true) -> void:
 		# 若效果修改了 AttackMode，同步到 _current_attack_mode
 		if ctx.attack_mode != mode:
 			_current_attack_mode = ctx.attack_mode
+		# 视觉提示：意外触发时显示灯泡
+		if _combo.last_was_accidental and _accidental_hint != null:
+			_accidental_hint.show_hint()
+		# 连招节点触发占位动画
+		_on_combo_node_triggered(node, _combo.last_was_accidental)
 
 	if _weapon != null:
 		_weapon.swing_velocity = velocity
@@ -422,6 +439,30 @@ func _compute_direction_string() -> String:
 	if dir > 0.0: return "right"
 	if dir < 0.0: return "left"
 	return ""
+
+# ══════════════════════════════════════════════════════════════
+# 视觉反馈
+# ══════════════════════════════════════════════════════════════
+
+## 连招节点触发时的占位动画提示。
+## 正式动画就位后，在此调用 AnimationPlayer 播放对应动画。
+## is_accidental = true 时为意外触发（可播放不同动画）。
+func _on_combo_node_triggered(node: ComboNode, is_accidental: bool) -> void:
+	# 占位：仅打印日志，正式动画替换此处逻辑
+	var label := "[ACCIDENTAL] " if is_accidental else ""
+	print("[ComboAnim] %strigger node '%s'" % [label, node.node_id])
+
+## 查找或创建 AccidentalComboHint 子节点。
+func _find_or_create_accidental_hint() -> AccidentalComboHint:
+	# 优先查找场景中已有的实例（设计师手动放置）
+	for child in get_children():
+		if child is AccidentalComboHint:
+			return child as AccidentalComboHint
+	# 不存在则自动创建
+	var hint := AccidentalComboHint.new()
+	hint.name = "AccidentalComboHint"
+	add_child(hint)
+	return hint
 
 # ══════════════════════════════════════════════════════════════
 # DEBUG HUD

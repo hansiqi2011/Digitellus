@@ -11,6 +11,11 @@ extends Resource
 ##
 ## 解锁点数（unlock_points）：
 ##   - 无上限，玩家打开面板时可消费以解锁连招节点或武器功能。
+##
+## 意外触发（accidental trigger）：
+##   - 未解锁节点有一定概率被意外触发。
+##   - 概率随每个节点的意外触发计数上升。
+##   - 达到 auto_unlock_count 次意外触发后，该节点自动解锁。
 
 # ══════════════════════════════════════════════════════════════
 # 配置（由 JSON 写入，运行时只读）
@@ -21,6 +26,14 @@ extends Resource
 
 ## 各来源的积累权重配置。
 @export var sources: AffinitySourceConfig = null
+
+## 意外触发达到此次数后，节点自动解锁（0 = 禁用自动解锁）。
+@export var auto_unlock_count: int = 5
+
+## 意外触发概率曲线：probability = min(base_prob + prob_step * count, max_prob)
+@export var accidental_base_prob: float = 0.05   # 第 0 次时的基础概率
+@export var accidental_prob_step: float = 0.10   # 每次触发计数增加的概率
+@export var accidental_max_prob:  float = 0.60   # 概率上限
 
 # ══════════════════════════════════════════════════════════════
 # 运行时状态
@@ -35,6 +48,12 @@ var unlock_points: int = 0
 ## 已积累的适配度总量（仅增不减，用于统计）。
 var total_affinity_earned: float = 0.0
 
+## 已解锁的节点 ID 集合。{ node_id: true }
+var unlocked_nodes: Dictionary = {}
+
+## 各节点的意外触发计数。{ node_id: int }
+var accidental_counts: Dictionary = {}
+
 # ══════════════════════════════════════════════════════════════
 # 信号
 # ══════════════════════════════════════════════════════════════
@@ -44,6 +63,68 @@ signal unlock_point_gained(amount: int, total: int)
 
 ## 适配度发生变化时触发（含每次增量）。
 signal affinity_changed(new_affinity: float, delta: float)
+
+## 节点被解锁时触发（主动消费或自动解锁）。参数：node_id, 是否主动解锁。
+signal node_unlocked(node_id: String, by_player: bool)
+
+## 节点被意外触发时触发（用于视觉提示）。参数：node_id, 当前触发计数。
+signal accidental_triggered(node_id: String, count: int)
+
+# ══════════════════════════════════════════════════════════════
+# 解锁查询 API
+# ══════════════════════════════════════════════════════════════
+
+## 节点是否已解锁（node_id 为空 = 根节点，始终视为已解锁）。
+func is_node_unlocked(node_id: String) -> bool:
+	if node_id == "":
+		return true
+	return unlocked_nodes.has(node_id)
+
+## 是否可以消费 1 个解锁点来解锁指定节点。
+func can_unlock_node(node_id: String) -> bool:
+	if is_node_unlocked(node_id):
+		return false
+	return unlock_points >= 1
+
+## 消费 1 个解锁点，主动解锁节点。返回是否成功。
+func spend_unlock_point(node_id: String) -> bool:
+	if not can_unlock_node(node_id):
+		return false
+	unlock_points -= 1
+	_mark_unlocked(node_id, true)
+	return true
+
+# ══════════════════════════════════════════════════════════════
+# 意外触发 API
+# ══════════════════════════════════════════════════════════════
+
+## 判断未解锁节点本次是否意外触发，并更新计数。
+## 若触发，同时检查是否达到自动解锁阈值。
+## 返回 true = 本次意外触发成功，应允许执行该节点。
+func try_accidental_trigger(node_id: String) -> bool:
+	if node_id == "" or is_node_unlocked(node_id):
+		return false  # 已解锁节点走正常路径
+
+	var count: int = accidental_counts.get(node_id, 0)
+	var prob := minf(accidental_base_prob + accidental_prob_step * float(count),
+					 accidental_max_prob)
+
+	if randf() > prob:
+		return false  # 本次未触发
+
+	# 意外触发成功
+	count += 1
+	accidental_counts[node_id] = count
+	accidental_triggered.emit(node_id, count)
+	print("[WeaponAffinity] accidental trigger '%s' (count=%d, prob=%.0f%%)" % [
+		node_id, count, prob * 100.0
+	])
+
+	# 检查自动解锁
+	if auto_unlock_count > 0 and count >= auto_unlock_count:
+		_mark_unlocked(node_id, false)
+
+	return true
 
 # ══════════════════════════════════════════════════════════════
 # 积累 API
@@ -88,7 +169,7 @@ func _add(amount: float) -> void:
 	total_affinity_earned += amount
 	affinity_changed.emit(affinity, amount)
 
-	# 检测是否跨越阈值，可能一次性跨越多个（如大量伤害）
+	# 检测是否跨越阈值（可能一次性跨越多个）
 	var points_gained := 0
 	while affinity >= unlock_threshold:
 		affinity -= unlock_threshold
@@ -101,6 +182,14 @@ func _add(amount: float) -> void:
 			points_gained, unlock_points, affinity
 		])
 
+## 将节点标记为已解锁，发出信号。
+func _mark_unlocked(node_id: String, by_player: bool) -> void:
+	if unlocked_nodes.has(node_id):
+		return
+	unlocked_nodes[node_id] = true
+	node_unlocked.emit(node_id, by_player)
+	print("[WeaponAffinity] node '%s' unlocked (by_player=%s)" % [node_id, by_player])
+
 # ══════════════════════════════════════════════════════════════
 # 存档辅助（供将来存档系统使用）
 # ══════════════════════════════════════════════════════════════
@@ -108,9 +197,11 @@ func _add(amount: float) -> void:
 ## 导出运行时状态为 Dictionary，供存档系统序列化。
 func save_state() -> Dictionary:
 	return {
-		"affinity":             affinity,
-		"unlock_points":        unlock_points,
+		"affinity":              affinity,
+		"unlock_points":         unlock_points,
 		"total_affinity_earned": total_affinity_earned,
+		"unlocked_nodes":        unlocked_nodes.duplicate(),
+		"accidental_counts":     accidental_counts.duplicate(),
 	}
 
 ## 从 Dictionary 恢复运行时状态，供存档系统反序列化。
@@ -118,3 +209,5 @@ func load_state(data: Dictionary) -> void:
 	affinity              = float(data.get("affinity",              0.0))
 	unlock_points         = int(data.get("unlock_points",           0))
 	total_affinity_earned = float(data.get("total_affinity_earned", 0.0))
+	unlocked_nodes        = data.get("unlocked_nodes",    {}).duplicate()
+	accidental_counts     = data.get("accidental_counts", {}).duplicate()

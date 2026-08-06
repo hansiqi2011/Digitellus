@@ -106,8 +106,11 @@ static func _parse_affinity(cfg) -> WeaponAffinity:
 	if cfg == null or not cfg is Dictionary:
 		return null
 	var wa := WeaponAffinity.new()
-	if cfg.has("unlock_threshold"):
-		wa.unlock_threshold = float(cfg["unlock_threshold"])
+	if cfg.has("unlock_threshold"):     wa.unlock_threshold     = float(cfg["unlock_threshold"])
+	if cfg.has("auto_unlock_count"):    wa.auto_unlock_count    = int(cfg["auto_unlock_count"])
+	if cfg.has("accidental_base_prob"): wa.accidental_base_prob = float(cfg["accidental_base_prob"])
+	if cfg.has("accidental_prob_step"): wa.accidental_prob_step = float(cfg["accidental_prob_step"])
+	if cfg.has("accidental_max_prob"):  wa.accidental_max_prob  = float(cfg["accidental_max_prob"])
 	var src_cfg: Dictionary = cfg.get("sources", {})
 	var src := AffinitySourceConfig.new()
 	if src_cfg.has("per_use"):    src.per_use    = float(src_cfg["per_use"])
