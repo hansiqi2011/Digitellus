@@ -1,0 +1,41 @@
+[gd_scene format=3 uid="uid://save_slot_entry01"]
+
+[ext_resource type="Script" uid="uid://save_slot_entry_gd" path="res://scenes/main-menu/save_slot_entry.gd" id="1_entry"]
+
+[node name="SaveSlotEntry" type="PanelContainer"]
+custom_minimum_size = Vector2(280.0, 140.0)
+script = ExtResource("1_entry")
+
+[node name="VBox" type="VBoxContainer" parent="."]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="LabelType" type="Label" parent="VBox"]
+layout_mode = 2
+text = "[ MANUAL ]"
+theme_override_font_sizes/font_size = 11
+
+[node name="ScreenshotRect" type="TextureRect" parent="VBox"]
+layout_mode = 2
+custom_minimum_size = Vector2(0.0, 60.0)
+expand_mode = 1
+stretch_mode = 6
+
+[node name="LabelTimestamp" type="Label" parent="VBox"]
+layout_mode = 2
+text = "---"
+theme_override_font_sizes/font_size = 11
+
+[node name="LabelPlaytime" type="Label" parent="VBox"]
+layout_mode = 2
+text = "---"
+theme_override_font_sizes/font_size = 11
+
+[node name="LabelScene" type="Label" parent="VBox"]
+layout_mode = 2
+text = "---"
+theme_override_font_sizes/font_size = 11
+
+[node name="Button" type="Button" parent="VBox"]
+layout_mode = 2
+text = "select"
