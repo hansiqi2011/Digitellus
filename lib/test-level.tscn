@@ -72,9 +72,9 @@ position = Vector2(0, 236)
 collision_mask = 10
 floor_snap_length = 6.0
 script = ExtResource("3_player")
-weapon_id = "lance"
+weapon_id = "sword"
 config_path = "res://data/entities/player-controled-roles/Judas.json"
-hud_stats_fields = Array[String](["hp", "atk", "def", "spd_x", "spd_y", "stamina"])
+hud_stats_fields = Array[String](["hp", "atk", "def", "spd_x", "spd_y", "stamina", "windup", "cd"])
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="Judas" index="0" unique_id=1195874621]
 shape = SubResource("RectangleShape2D_player")
@@ -93,6 +93,7 @@ collision_mask = 11
 script = ExtResource("6_csghw")
 target_path = NodePath("../Judas")
 config_path = "res://data/entities/enemies/KAsR-03.json"
+hud_stats_fields = Array[String](["spd_x", "spd_y", "windup", "cd"])
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="KAsR-03A" index="0" unique_id=2100000002]
 shape = SubResource("RectangleShape2D_enemy")
