@@ -11,6 +11,11 @@
 |[`选项A`, `选项B`, `选项C`]
     - 0
         :[#Judas :Judas] 你选了 A。
+        |[`??`, `??`]
+            - 0
+                >reselect 2
+            - 1
+                >reselect 1
         >break 2
     - 1
         :[#Judas] 你选了 B。
