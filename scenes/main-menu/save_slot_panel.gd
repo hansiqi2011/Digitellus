@@ -71,8 +71,10 @@ func _populate_slots() -> void:
 
 	for n in range(1, SLOT_COUNT + 1):
 		# 每个槽：一行 HBoxContainer，左 manual，右 auto
+		# 先加入场景树，确保子节点 add_child 时能触发 _ready / @onready
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 8)
+		_slots_vbox.add_child(row)
 
 		# 槽编号标签
 		var slot_label := Label.new()
@@ -96,8 +98,6 @@ func _populate_slots() -> void:
 		row.add_child(auto_entry)
 		auto_entry.setup(auto_info, _mode)
 		auto_entry.entry_pressed.connect(_on_entry_pressed)
-
-		_slots_vbox.add_child(row)
 
 # ══════════════════════════════════════════════════════════════
 # 内部：条目交互
