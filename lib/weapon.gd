@@ -12,6 +12,9 @@ extends AttackMode
 # 武器专属字段（AttackMode 中无对应字段）
 # ══════════════════════════════════════════════════════════════
 
+## 武器注册表 ID（由 WeaponFactory 创建时写入，对应 WeaponRegistry 中的键）。
+var weapon_id: String = ""
+
 ## 武器名称（显示用）。
 var weapon_name: String = ""
 

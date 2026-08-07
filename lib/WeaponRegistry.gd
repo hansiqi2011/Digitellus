@@ -47,3 +47,10 @@ static func get_all_ids() -> Array:
 ## 检查 id 是否已注册。
 static func has(weapon_id: String) -> bool:
 	return _REGISTRY.has(weapon_id)
+
+## 通过配置文件路径反查 weapon_id。找不到时返回空字符串。
+static func get_id_by_config(config_path: String) -> String:
+	for wid in _REGISTRY:
+		if _REGISTRY[wid]["config"] == config_path:
+			return wid
+	return ""

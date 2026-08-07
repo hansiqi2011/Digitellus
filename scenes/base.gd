@@ -4,3 +4,61 @@
 ## 子场景的 UI 子节点通过锚点（anchor）实现自适应布局，无需手动监听 size_changed。
 
 extends Control
+
+class_name SceneBase
+
+# ══════════════════════════════════════════════════════════════
+# 可存档节点注册表（静态，跨场景持久）
+# ══════════════════════════════════════════════════════════════
+
+## 所有向本基类注册的可存档节点。
+## 节点销毁时自动从列表中清除（通过 tree_exiting 信号）。
+static var _saveables: Array[Node] = []
+
+## 注册一个可存档节点。
+## 节点必须实现 save_state() -> Dictionary 和 load_state(SaveData) -> void。
+static func register_saveable(node: Node) -> void:
+	assert(node.has_method("save_state"),
+		"register_saveable: '%s' must implement save_state()" % node.name)
+	assert(node.has_method("load_state"),
+		"register_saveable: '%s' must implement load_state()" % node.name)
+	if not _saveables.has(node):
+		_saveables.append(node)
+		# 节点销毁时自动注销
+		node.tree_exiting.connect(_on_saveable_exiting.bind(node))
+
+## 注销一个可存档节点（通常无需手动调用，tree_exiting 自动触发）。
+static func unregister_saveable(node: Node) -> void:
+	_saveables.erase(node)
+
+## 返回当前有效的可存档节点列表（自动过滤已销毁节点）。
+static func get_saveables() -> Array[Node]:
+	_saveables = _saveables.filter(func(n): return is_instance_valid(n))
+	return _saveables
+
+static func _on_saveable_exiting(node: Node) -> void:
+	_saveables.erase(node)
+
+# ══════════════════════════════════════════════════════════════
+# 自动存档接入
+# ══════════════════════════════════════════════════════════════
+
+## 子类 override 并返回 false 可禁用该场景的自动存档。
+func _should_auto_save() -> bool:
+	return true
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_EXIT_TREE:
+		if _should_auto_save() and Engine.has_singleton("SaveSystem") == false:
+			# AutoLoad 还未就绪时跳过（场景启动阶段）
+			return
+		if _should_auto_save():
+			SaveSystem.auto_save()
+
+# ══════════════════════════════════════════════════════════════
+# Ctrl+S 手动存档
+# ══════════════════════════════════════════════════════════════
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("save_manual"):
+		SaveSystem.save_manual()

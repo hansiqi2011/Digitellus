@@ -67,6 +67,9 @@ func _ready() -> void:
 	# 查找或创建意外触发提示节点
 	_accidental_hint = _find_or_create_accidental_hint()
 
+	# 向场景基类注册为可存档节点
+	SceneBase.register_saveable(self)
+
 	print("player.gd ready")
 
 # ══════════════════════════════════════════════════════════════
@@ -463,6 +466,69 @@ func _find_or_create_accidental_hint() -> AccidentalComboHint:
 	hint.name = "AccidentalComboHint"
 	add_child(hint)
 	return hint
+
+# ══════════════════════════════════════════════════════════════
+# 存档接口（SceneBase 注册表要求）
+# ══════════════════════════════════════════════════════════════
+
+## 将当前玩家状态序列化为 Dictionary，供 SaveData.collect() 合并。
+func save_state() -> Dictionary:
+	var weapon_id_str := ""
+	if _weapon != null:
+		weapon_id_str = _weapon.weapon_id
+
+	var player_dict := {
+		"hp":      hp,
+		"stamina": stamina,
+		"weapon":  weapon_id_str,
+	}
+
+	var position_dict := {
+		"x": global_position.x,
+		"y": global_position.y,
+	}
+
+	# 收集所有武器的适配度状态
+	var weapons_dict: Dictionary = {}
+	if _weapon != null and _weapon.affinity != null and weapon_id_str != "":
+		weapons_dict[weapon_id_str] = _weapon.affinity.save_state()
+
+	return {
+		"player": player_dict,
+		"scene":  { "player_position": position_dict },
+		"weapons": weapons_dict,
+	}
+
+## 从 SaveData 恢复玩家状态（切换到存档场景后调用）。
+func load_state(data: SaveData) -> void:
+	# 玩家属性
+	hp      = int(data.player.get("hp",      MAX_HP))
+	stamina = float(data.player.get("stamina", MAX_STAMINA))
+
+	# 位置
+	var pos_dict = data.scene.get("player_position", null)
+	if pos_dict is Dictionary:
+		global_position = Vector2(
+			float(pos_dict.get("x", 0.0)),
+			float(pos_dict.get("y", 0.0))
+		)
+
+	# 武器
+	var wid: String = str(data.player.get("weapon", ""))
+	if wid != "" and wid != _get_current_weapon_id():
+		_equip_weapon_internal(wid)
+
+	# 武器适配度状态恢复
+	if _weapon != null and _weapon.affinity != null and wid != "":
+		var wdata = data.weapons.get(wid, null)
+		if wdata is Dictionary:
+			_weapon.affinity.load_state(wdata)
+
+## 返回当前装备武器的 ID。
+func _get_current_weapon_id() -> String:
+	if _weapon == null:
+		return ""
+	return _weapon.weapon_id
 
 # ══════════════════════════════════════════════════════════════
 # DEBUG HUD

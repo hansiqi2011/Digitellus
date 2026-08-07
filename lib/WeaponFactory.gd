@@ -55,4 +55,5 @@ static func create_by_id(weapon_id: String) -> Weapon:
 
 	var weapon: Weapon = (script if script != null else _Weapon).new()
 	weapon._apply_config(data)
+	weapon.weapon_id = weapon_id  # 记录注册表 ID，供存档系统反查
 	return weapon
