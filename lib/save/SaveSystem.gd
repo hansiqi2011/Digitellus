@@ -189,7 +189,7 @@ func _read_file(slot_n: int, is_auto: bool) -> Dictionary:
 		return {}
 	var text   := file.get_as_text()
 	file.close()
-	var result := JSON.parse_string(text)
+	var result: Variant = JSON.parse_string(text)
 	if result == null or not result is Dictionary:
 		push_error("SaveSystem: failed to parse JSON in '%s'" % path)
 		return {}
