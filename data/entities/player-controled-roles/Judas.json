@@ -13,7 +13,7 @@
         "attack_range": 80.0
     },
     "movement": {
-        "air_control": 0.5,
+        "air_control": 0.8,
         "gravity_scale": 1.0,
         "allow_jump": true,
         "jump_force": -400.0,
@@ -21,8 +21,8 @@
         "modes": {
             "walk": {
                 "speed": 400.0,
-                "tau_accel": 0.10,
-                "tau_brake": 0.10
+                "tau_accel": 0.05,
+                "tau_brake": 0.05
             },
             "sprint": {
                 "speed": 800.0,
