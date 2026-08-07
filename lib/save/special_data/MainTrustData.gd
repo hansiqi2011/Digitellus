@@ -5,8 +5,6 @@ extends SpecialData
 ## 仅限主线流程，不显示给玩家，影响最终结局。
 ## 键名："main_trust"（见 SpecialDataRegistry）
 
-const VERSION: int = 1
-
 ## 信赖值（整数，正负均可，无硬性上下限）。
 var value: int = 0
 
