@@ -35,6 +35,10 @@ var auto_save_enabled: bool = true
 ## 当前运行时存档数据。
 var current_data: SaveData = null
 
+## 场景切换完成后是否需要将 current_data 应用到场景节点。
+## load_save() 置 true，base.gd 在场景就绪后读取并重置为 false。
+var pending_load: bool = false
+
 ## 场景开始时间（用于计算本次游玩时长）。
 var _session_start_time: float = 0.0
 
@@ -128,6 +132,7 @@ func load_save(slot_n: int, from_auto: bool) -> void:
 	current_data = SaveData.new()
 	current_data.from_dict(dict)
 	_session_start_time = Time.get_ticks_msec() / 1000.0
+	pending_load = true
 
 	var target_scene: String = current_data.scene.get("current_scene", INITIAL_SCENE)
 	load_completed.emit(slot_n, from_auto, true)

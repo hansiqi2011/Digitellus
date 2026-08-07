@@ -40,6 +40,23 @@ static func _on_saveable_exiting(node: Node) -> void:
 	_saveables.erase(node)
 
 # ══════════════════════════════════════════════════════════════
+# 读档还原
+# ══════════════════════════════════════════════════════════════
+
+## 场景就绪后检查是否有待应用的存档数据。
+## 等一帧确保所有子节点（Player 等）的 _ready() 已全部执行完毕，
+## 此时再调用 load_state() 才能安全覆盖 _apply_config() 写入的默认值。
+func _ready() -> void:
+	if SaveSystem.pending_load:
+		SaveSystem.pending_load = false
+		await get_tree().process_frame
+		var data := SaveSystem.current_data
+		if data != null:
+			for node in SceneBase.get_saveables():
+				if is_instance_valid(node) and node.has_method("load_state"):
+					node.call("load_state", data)
+
+# ══════════════════════════════════════════════════════════════
 # 自动存档接入
 # ══════════════════════════════════════════════════════════════
 
