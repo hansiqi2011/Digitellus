@@ -85,8 +85,9 @@ func new_game(slot_n: int) -> void:
 ## to_auto=true  → slot_N_auto.json
 func save(to_auto: bool) -> void:
 	if current_data == null:
-		push_warning("SaveSystem.save(): no current_data, skipping.")
-		return
+		# 直接运行场景（不经由主菜单）时自动创建默认存档数据
+		current_data = SaveData.make_default(_get_current_scene_path())
+		print("[SaveSystem] current_data was null, created default for scene: %s" % _get_current_scene_path())
 
 	var scene_path := _get_current_scene_path()
 	var playtime_delta := _consume_session_time()
@@ -223,8 +224,4 @@ func _consume_session_time() -> float:
 
 ## 从场景基类静态注册表获取所有可存档节点。
 func _get_saveables() -> Array:
-	# SceneBase 的静态注册表（base.gd 实现）
-	if Engine.has_singleton("SceneBase"):
-		return Engine.get_singleton("SceneBase").get_saveables()
-	# 回退：从静态变量直接读
 	return SceneBase.get_saveables()

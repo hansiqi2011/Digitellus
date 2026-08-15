@@ -66,11 +66,12 @@ func _should_auto_save() -> bool:
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_EXIT_TREE:
-		if _should_auto_save() and Engine.has_singleton("SaveSystem") == false:
+		if not _should_auto_save():
+			return
+		if not is_instance_valid(SaveSystem):
 			# AutoLoad 还未就绪时跳过（场景启动阶段）
 			return
-		if _should_auto_save():
-			SaveSystem.auto_save()
+		SaveSystem.auto_save()
 
 # ══════════════════════════════════════════════════════════════
 # Ctrl+S 手动存档

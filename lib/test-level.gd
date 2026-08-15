@@ -33,6 +33,7 @@ const CAM_OFFSET_Y := -100.0
 @onready var btn_test_dialogue: Button = $HUD/BtnTestDialogue
 
 func _ready() -> void:
+	super._ready()
 	_apply_debug(show_debug)
 	Entity.hit_area_log_enabled = log_hit_area_events
 
@@ -69,6 +70,7 @@ func _apply_debug(enabled: bool) -> void:
 			(node as Enemy).show_ai_debug = enabled
 
 func _unhandled_input(event: InputEvent) -> void:
+	super._unhandled_input(event)
 	if event is InputEventKey and event.is_action_pressed("ui_cancel") and not event.echo:
 		pause_menu.toggle()
 
