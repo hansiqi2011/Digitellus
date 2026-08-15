@@ -17,6 +17,14 @@ extends AITransition
 # 配置参数
 # ══════════════════════════════════════════════════════════════
 
+## SCHEMA 用于 ConfigLoader，对应 JSON 中 transitions[] 中 type=="distance" 的对象。
+## from/to 字段由 AITransition 基类持有，在 AIEntityFactory._build_transition() 中单独处理。
+static var SCHEMA: Dictionary = {
+	"threshold":     { "type": "float",  "default": 300.0  },
+	"comparator":    { "type": "String", "default": "less"  },
+	"hold_duration": { "type": "float",  "default": 0.0    },
+}
+
 ## 距离阈值（px）。
 @export var threshold: float = 300.0
 

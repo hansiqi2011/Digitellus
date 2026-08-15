@@ -2,7 +2,7 @@
 
 [ext_resource type="PackedScene" uid="uid://base00000001" path="res://scenes/base.tscn" id="1_base"]
 [ext_resource type="Script" uid="uid://b34h3af57hu2e" path="res://scenes/main-menu/main-menu.gd" id="2_mainmenu"]
-[ext_resource type="PackedScene" uid="uid://save_slot_panel01" path="res://scenes/main-menu/save_slot_panel.tscn" id="3_panel"]
+[ext_resource type="PackedScene" path="res://scenes/main-menu/save_slot_panel.tscn" id="3_panel"]
 
 [node name="Control" unique_id=963124100 instance=ExtResource("1_base")]
 layout_mode = 3
@@ -15,7 +15,7 @@ offset_right = 40.0
 offset_bottom = 23.0
 text = "this is main menu scene."
 
-[node name="ButtonsVBox" type="VBoxContainer" parent="." index="1"]
+[node name="ButtonsVBox" type="VBoxContainer" parent="." index="1" unique_id=674082883]
 layout_mode = 1
 anchors_preset = 8
 anchor_left = 0.5
@@ -30,16 +30,16 @@ grow_horizontal = 2
 grow_vertical = 2
 theme_override_constants/separation = 10
 
-[node name="NewGameButton" type="Button" parent="ButtonsVBox" unique_id=2001000001]
+[node name="NewGameButton" type="Button" parent="ButtonsVBox" index="0" unique_id=2001000001]
 layout_mode = 2
 text = "new simulation"
 
-[node name="ContinueButton" type="Button" parent="ButtonsVBox" unique_id=2001000002]
+[node name="ContinueButton" type="Button" parent="ButtonsVBox" index="1" unique_id=2001000002]
 layout_mode = 2
-text = "continue past simulation"
 disabled = true
+text = "continue past simulation"
 
-[node name="SaveSlotPanel" parent="." index="2" instance=ExtResource("3_panel")]
+[node name="SaveSlotPanel" parent="." index="2" unique_id=1219118451 instance=ExtResource("3_panel")]
 
 [connection signal="pressed" from="ButtonsVBox/NewGameButton" to="." method="_on_new_game_pressed"]
 [connection signal="pressed" from="ButtonsVBox/ContinueButton" to="." method="_on_continue_pressed"]

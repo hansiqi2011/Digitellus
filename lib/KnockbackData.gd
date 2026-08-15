@@ -2,6 +2,17 @@ class_name KnockbackData
 extends Resource
 
 ## 击退/击飞效果参数容器。
+##
+## SCHEMA 用于 ConfigLoader，对应 JSON 中的 knockback 对象。
+
+static var SCHEMA: Dictionary = {
+	"type":     { "type": "String", "default": "horizontal" },
+	"force_x":  { "type": "float",  "default": 300.0        },
+	"force_y":  { "type": "float",  "default": -400.0       },
+	"duration": { "type": "float",  "default": 0.2          },
+}
+
+## 击退/击飞效果参数容器。
 ## 挂载在 AttackMode.knockback 上作为默认值，
 ## 也可在 ComboNode.knockback_override 上 override 具体招式的效果。
 ##

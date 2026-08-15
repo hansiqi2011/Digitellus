@@ -61,35 +61,29 @@ func on_hit(target: Entity) -> int:
 ## 从 JSON Dictionary 批量设置属性。
 ## 子类 override 时需在开头调用 super._apply_config(data)。
 func _apply_config(data: Dictionary) -> void:
-	if data.has("name"):            weapon_name      = str(data["name"])
-	if data.has("damage"):          damage           = int(data["damage"])
-	if data.has("range"):           range            = float(data["range"])
-	if data.has("cooldown"):        cooldown         = float(data["cooldown"])
-	if data.has("windup"):          windup           = float(data["windup"])
-	if data.has("swing"):           swing            = float(data["swing"])
-	if data.has("parried"):         parried_duration = float(data["parried"])
-	if data.has("weight"):          weight           = str(data["weight"])
-	if data.has("edge_type"):       edge_type        = str(data["edge_type"])
-	if data.has("attack_angle"):    angle            = Entity._parse_angle(data["attack_angle"])
-	if data.has("knockback"):       knockback        = _parse_knockback(data["knockback"])
+	# 武器专属字段
+	if data.has("name"):      weapon_name = str(data["name"])
+	if data.has("weight"):    weight      = str(data["weight"])
+	if data.has("edge_type"): edge_type   = str(data["edge_type"])
+
+	# AttackMode 字段：用 ConfigLoader 解析（angle 单独处理）
+	# JSON 中 "parried" 对应字段 "parried_duration"，先做键名映射
+	var am_data := _remap_attack_data(data)
+	ConfigLoader.apply(AttackMode.SCHEMA, self, am_data)
+	if data.has("attack_angle"):
+		angle = Entity._parse_angle(data["attack_angle"])
 
 	# 将武器本身注册为 "default" 姿势（无 attacks 字段时的 fallback）
 	attacks["default"] = self
 
-	# 解析具名攻击姿势
+	# 解析具名攻击姿势（用 ConfigLoader，以武器自身属性为默认值）
 	var attacks_cfg: Dictionary = data.get("attacks", {})
 	for attack_id in attacks_cfg:
 		var a: Dictionary = attacks_cfg[attack_id]
-		var am := AttackMode.new(
-			int(a.get("damage",           damage)),
-			float(a.get("range",          range)),
-			float(a.get("cooldown",       cooldown)),
-			float(a.get("windup",         windup)),
-			float(a.get("swing",          swing)),
-			Entity._parse_angle(a.get("attack_angle", angle)) if a.has("attack_angle") else angle,
-			float(a.get("parried",        parried_duration)),
-			_parse_knockback(a["knockback"]) if a.has("knockback") else knockback
-		)
+		var am := AttackMode.new()
+		# 先继承武器自身属性作为默认值，再按姿势数据覆盖
+		ConfigLoader.apply(AttackMode.SCHEMA, am, _inherit_defaults(a))
+		am.angle = Entity._parse_angle(a["attack_angle"]) if a.has("attack_angle") else angle
 		attacks[attack_id] = am
 
 	# 加载连招图（.tres 文件路径）
@@ -104,32 +98,41 @@ func _apply_config(data: Dictionary) -> void:
 	if data.has("affinity"):
 		affinity = _parse_affinity(data["affinity"])
 
+## 将 JSON 中的攻击数据键名映射为 AttackMode.SCHEMA 的字段名。
+## 目前唯一的不一致：JSON "parried" → 字段 "parried_duration"。
+static func _remap_attack_data(src: Dictionary) -> Dictionary:
+	var out := src.duplicate()
+	if out.has("parried"):
+		out["parried_duration"] = out["parried"]
+		out.erase("parried")
+	return out
+
+## 以武器自身属性为基础，用姿势数据覆盖，返回合并后的字典。
+## 用于具名攻击姿势：未指定的字段继承武器默认值。
+func _inherit_defaults(a: Dictionary) -> Dictionary:
+	var base := {
+		"damage":           damage,
+		"range":            range,
+		"cooldown":         cooldown,
+		"windup":           windup,
+		"swing":            swing,
+		"parried_duration": parried_duration,
+		"knockback":        null,
+	}
+	var remapped := _remap_attack_data(a)
+	base.merge(remapped, true)  # remapped 中的键优先覆盖 base
+	# knockback 继承：若姿势未指定 knockback，沿用武器的 KnockbackData（按引用）
+	if not remapped.has("knockback") and knockback != null:
+		base["knockback"] = { "type": knockback.type, "force_x": knockback.force_x,
+							  "force_y": knockback.force_y, "duration": knockback.duration }
+	return base
+
 ## 从 JSON 字典构建 WeaponAffinity，或返回 null。
 static func _parse_affinity(cfg) -> WeaponAffinity:
 	if cfg == null or not cfg is Dictionary:
 		return null
 	var wa := WeaponAffinity.new()
-	if cfg.has("unlock_threshold"):     wa.unlock_threshold     = float(cfg["unlock_threshold"])
-	if cfg.has("auto_unlock_count"):    wa.auto_unlock_count    = int(cfg["auto_unlock_count"])
-	if cfg.has("accidental_base_prob"): wa.accidental_base_prob = float(cfg["accidental_base_prob"])
-	if cfg.has("accidental_prob_step"): wa.accidental_prob_step = float(cfg["accidental_prob_step"])
-	if cfg.has("accidental_max_prob"):  wa.accidental_max_prob  = float(cfg["accidental_max_prob"])
-	var src_cfg: Dictionary = cfg.get("sources", {})
-	var src := AffinitySourceConfig.new()
-	if src_cfg.has("per_use"):    src.per_use    = float(src_cfg["per_use"])
-	if src_cfg.has("per_damage"): src.per_damage = float(src_cfg["per_damage"])
-	if src_cfg.has("per_combo"):  src.per_combo  = float(src_cfg["per_combo"])
-	if src_cfg.has("per_kill"):   src.per_kill   = float(src_cfg["per_kill"])
-	wa.sources = src
+	ConfigLoader.apply(WeaponAffinity.SCHEMA, wa, cfg)
 	return wa
 
-## 从 JSON 字典构建 KnockbackData，或返回 null。
-static func _parse_knockback(cfg) -> KnockbackData:
-	if cfg == null or not cfg is Dictionary:
-		return null
-	var kb := KnockbackData.new()
-	if cfg.has("type"):     kb.type     = str(cfg["type"])
-	if cfg.has("force_x"): kb.force_x  = float(cfg["force_x"])
-	if cfg.has("force_y"): kb.force_y  = float(cfg["force_y"])
-	if cfg.has("duration"): kb.duration = float(cfg["duration"])
-	return kb
+

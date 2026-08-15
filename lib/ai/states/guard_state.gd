@@ -10,6 +10,11 @@ extends AIState
 # 配置参数（由 AIEntityFactory 写入）
 # ══════════════════════════════════════════════════════════════
 
+## SCHEMA 用于 ConfigLoader，对应 JSON 中 states[] 中 type=="guard" 的对象。
+static var SCHEMA: Dictionary = {
+	"guard_facing_right": { "type": "bool", "default": true },
+}
+
 ## 守卫时的朝向。true = 朝右，false = 朝左。
 @export var guard_facing_right: bool = true
 

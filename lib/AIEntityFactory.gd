@@ -119,8 +119,7 @@ static func _build_behavior(cfg: Dictionary) -> AIBehavior:
 
 static func _build_phase(cfg: Dictionary) -> Phase:
 	var phase := Phase.new()
-	phase.movement_mode_id = str(cfg.get("movement_mode_id", ""))
-	phase.attack_mode_id   = str(cfg.get("attack_mode_id",   ""))
+	ConfigLoader.apply(Phase.SCHEMA, phase, cfg)
 	var states_cfg: Array = cfg.get("states", [])
 	for s_cfg in states_cfg:
 		var state := _build_state(s_cfg)
@@ -142,11 +141,11 @@ static func _build_state(cfg: Dictionary) -> AIState:
 	var state: AIState = script.new()
 	match type:
 		"patrol":
-			(state as PatrolState).patrol_range      = float(cfg.get("patrol_range", 200.0))
+			ConfigLoader.apply(PatrolState.SCHEMA,      state, cfg)
 		"guard":
-			(state as GuardState).guard_facing_right  = bool(cfg.get("guard_facing_right", true))
+			ConfigLoader.apply(GuardState.SCHEMA,       state, cfg)
 		"melee":
-			(state as MeleeAttackState).attack_range  = float(cfg.get("attack_range", 80.0))
+			ConfigLoader.apply(MeleeAttackState.SCHEMA, state, cfg)
 		"move_to", "idle", "chase":
 			pass  # 无静态配置，运行时注入
 	return state
@@ -168,12 +167,9 @@ static func _build_transition(cfg: Dictionary) -> AITransition:
 
 	match type:
 		"distance":
-			var dt := t as DistanceTransition
-			dt.threshold     = float(cfg.get("threshold",     300.0))
-			dt.comparator    = str(cfg.get("comparator",      "less"))
-			dt.hold_duration = float(cfg.get("hold_duration", 0.0))
+			ConfigLoader.apply(DistanceTransition.SCHEMA, t, cfg)
 		"arrived":
-			(t as ArrivedTransition).arrival_threshold = float(cfg.get("arrival_threshold", 8.0))
+			ConfigLoader.apply(ArrivedTransition.SCHEMA,  t, cfg)
 		"hit":
 			pass
 

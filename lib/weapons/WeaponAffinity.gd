@@ -18,6 +18,25 @@ extends Resource
 ##   - 达到 auto_unlock_count 次意外触发后，该节点自动解锁。
 
 # ══════════════════════════════════════════════════════════════
+# CONFIG SCHEMA（用于 ConfigLoader）
+# ══════════════════════════════════════════════════════════════
+
+## 对应 JSON 中 affinity 对象的顶层配置字段（不含 sources 嵌套）。
+static var SCHEMA: Dictionary = {
+	"unlock_threshold":     { "type": "float", "default": 100.0 },
+	"auto_unlock_count":    { "type": "int",   "default": 5     },
+	"accidental_base_prob": { "type": "float", "default": 0.05  },
+	"accidental_prob_step": { "type": "float", "default": 0.10  },
+	"accidental_max_prob":  { "type": "float", "default": 0.60  },
+	"sources": {
+		"type":              "class",
+		"class_constructor": AffinitySourceConfig,
+		"schema":            AffinitySourceConfig.SCHEMA,
+		"default":           "_CL_USE_SCHEMA_",  # ConfigLoader.USE_SCHEMA
+	},
+}
+
+# ══════════════════════════════════════════════════════════════
 # 配置（由 JSON 写入，运行时只读）
 # ══════════════════════════════════════════════════════════════
 

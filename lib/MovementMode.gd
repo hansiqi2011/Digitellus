@@ -2,6 +2,16 @@ class_name MovementMode
 extends Resource
 
 ## 单个运动模式的参数容器。
+##
+## SCHEMA 用于 ConfigLoader，对应 JSON 中 movement.modes[name] 对象。
+
+static var SCHEMA: Dictionary = {
+	"speed":     { "type": "float", "default": 300.0 },
+	"tau_accel": { "type": "float", "default": 0.20  },
+	"tau_brake": { "type": "float", "default": 0.12  },
+}
+
+## 单个运动模式的参数容器。
 ## 由 entity.gd 的运动模式注册表持有。
 ## 切换模式时，entity 从此 Resource 读取参数并推导 auto-calculated 常量。
 

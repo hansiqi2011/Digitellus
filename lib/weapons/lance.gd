@@ -15,6 +15,11 @@ extends Weapon
 # 配置参数（由 WeaponFactory 写入）
 # ══════════════════════════════════════════════════════════════
 
+## SCHEMA 用于 ConfigLoader，对应 JSON 中 lance 专属字段。
+static var SCHEMA: Dictionary = {
+	"data_speed_damage_scale": { "type": "float", "default": 0.05 },
+}
+
 ## 速度伤害系数：每 px/s 速度贡献的额外伤害。
 var data_speed_damage_scale: float = 0.05
 
@@ -36,5 +41,4 @@ func on_hit(target: Entity) -> int:
 
 func _apply_config(data: Dictionary) -> void:
 	super._apply_config(data)
-	if data.has("data_speed_damage_scale"):
-		data_speed_damage_scale = float(data["data_speed_damage_scale"])
+	ConfigLoader.apply(SCHEMA, self, data)

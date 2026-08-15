@@ -7,6 +7,36 @@ extends CharacterBody2D
 @export_file(".json") var config_path: String = ""
 
 # ══════════════════════════════════════════════════════════════
+# CONFIG SCHEMAS（用于 ConfigLoader）
+# ══════════════════════════════════════════════════════════════
+
+## JSON state 节的 SCHEMA。
+static var SCHEMA_STATE: Dictionary = {
+	"max_hp": { "type": "int", "default": 100 },
+}
+
+## JSON abilities 节的 SCHEMA。
+static var SCHEMA_ABILITIES: Dictionary = {
+	"allow_move":   { "type": "bool", "default": true },
+	"allow_attack": { "type": "bool", "default": true },
+}
+
+## JSON combat 节（顶层字段，不含 modes）的 SCHEMA。
+static var SCHEMA_COMBAT: Dictionary = {
+	"attack":  { "type": "int", "default": 10 },
+	"defense": { "type": "int", "default": 5  },
+}
+
+## JSON movement 节（顶层字段，不含 modes）的 SCHEMA。
+static var SCHEMA_MOVEMENT: Dictionary = {
+	"air_control":             { "type": "float", "default": 0.0    },
+	"gravity_scale":           { "type": "float", "default": 1.0    },
+	"allow_jump":              { "type": "bool",  "default": false   },
+	"jump_force":              { "type": "float", "default": -500.0  },
+	"jump_horizontal_damping": { "type": "float", "default": 0.8    },
+}
+
+# ══════════════════════════════════════════════════════════════
 # CONFIGURABLE PSEUDO-CONSTANTS
 # 在子类的 _ready() 中覆盖；运行时视为常量。
 # ══════════════════════════════════════════════════════════════
@@ -627,31 +657,23 @@ func _apply_movement_mode(mode: MovementMode) -> void:
 
 func _apply_config(data: Dictionary) -> void:
 	# ── state ──────────────────────────────────────────────────
-	var state: Dictionary = data.get("state", {})
-	if state.has("max_hp"): MAX_HP = int(state["max_hp"])
-
+	ConfigLoader.apply(SCHEMA_STATE,     self, data.get("state",     {}))
 	# ── abilities ───────────────────────────────────────────────
-	var abilities: Dictionary = data.get("abilities", {})
-	if abilities.has("allow_move"):   ALLOW_MOVE   = bool(abilities["allow_move"])
-	if abilities.has("allow_attack"): ALLOW_ATTACK = bool(abilities["allow_attack"])
-
+	ConfigLoader.apply(SCHEMA_ABILITIES, self, data.get("abilities", {}))
 	# ── combat ─────────────────────────────────────────────────
-	var combat: Dictionary = data.get("combat", {})
-	if combat.has("attack"):  attack  = int(combat["attack"])
-	if combat.has("defense"): defense = int(combat["defense"])
+	ConfigLoader.apply(SCHEMA_COMBAT,    self, data.get("combat",    {}))
 
 	# ── attack modes ────────────────────────────────────────────
+	var combat: Dictionary = data.get("combat", {})
 	var attack_modes_cfg: Dictionary = combat.get("modes", {})
 	for mode_name in attack_modes_cfg:
 		var m: Dictionary = attack_modes_cfg[mode_name]
-		var am := AttackMode.new(
-			int(m.get("damage",   attack)),
-			float(m.get("range",    40.0)),
-			float(m.get("cooldown", 0.5)),
-			float(m.get("windup",   0.0)),
-			float(m.get("swing",    0.1)),
-			_parse_angle(m.get("attack_angle", PI)) if m.has("attack_angle") else PI
-		)
+		var am := AttackMode.new()
+		# 以 entity 的 attack 属性为 damage 默认值
+		var m_with_defaults := { "damage": attack }
+		m_with_defaults.merge(m, true)
+		ConfigLoader.apply(AttackMode.SCHEMA, am, m_with_defaults)
+		am.angle = _parse_angle(m["attack_angle"]) if m.has("attack_angle") else PI
 		register_attack_mode(mode_name, am)
 
 	var default_attack_mode: String = combat.get("default_mode", "")
@@ -661,21 +683,13 @@ func _apply_config(data: Dictionary) -> void:
 
 	# ── movement ───────────────────────────────────────────────
 	var mov: Dictionary = data.get("movement", {})
-	if mov.has("air_control"):            AIR_CONTROL            = float(mov["air_control"])
-	if mov.has("gravity_scale"):          GRAVITY_SCALE          = float(mov["gravity_scale"])
-	if mov.has("allow_jump"):             ALLOW_JUMP             = bool(mov["allow_jump"])
-	if mov.has("jump_force"):             JUMP_FORCE             = float(mov["jump_force"])
-	if mov.has("jump_horizontal_damping"): JUMP_HORIZONTAL_DAMPING = float(mov["jump_horizontal_damping"])
+	ConfigLoader.apply(SCHEMA_MOVEMENT, self, mov)
 
 	# ── movement modes ─────────────────────────────────────────
 	var modes: Dictionary = mov.get("modes", {})
 	for mode_name in modes:
-		var m: Dictionary = modes[mode_name]
-		var mm := MovementMode.new(
-			float(m.get("speed",     300.0)),
-			float(m.get("tau_accel", 0.20)),
-			float(m.get("tau_brake", 0.12))
-		)
+		var mm := MovementMode.new()
+		ConfigLoader.apply(MovementMode.SCHEMA, mm, modes[mode_name])
 		register_movement_mode(mode_name, mm)
 
 	var default_mode: String = mov.get("default_mode", "")
