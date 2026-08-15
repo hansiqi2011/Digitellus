@@ -14,10 +14,13 @@ extends AITransition
 # 配置参数
 # ══════════════════════════════════════════════════════════════
 
-## SCHEMA 用于 ConfigLoader，对应 JSON 中 transitions[] 中 type=="arrived" 的对象。
-static var SCHEMA: Dictionary = {
-	"arrival_threshold": { "type": "float", "default": 8.0 },
-}
+func get_own_schema() -> Dictionary:
+	return {
+		"arrival_threshold": { "type": "float", "default": 8.0 },
+	}
+
+func get_schema() -> Dictionary:
+	return get_own_schema()
 
 ## 到达判定阈值（px）。
 @export var arrival_threshold: float = 8.0

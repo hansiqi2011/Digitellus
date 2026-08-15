@@ -5,11 +5,15 @@ extends Resource
 ##
 ## SCHEMA 用于 ConfigLoader，对应 JSON 中 movement.modes[name] 对象。
 
-static var SCHEMA: Dictionary = {
-	"speed":     { "type": "float", "default": 300.0 },
-	"tau_accel": { "type": "float", "default": 0.20  },
-	"tau_brake": { "type": "float", "default": 0.12  },
-}
+func get_own_schema() -> Dictionary:
+	return {
+		"speed":     { "type": "float", "default": 300.0 },
+		"tau_accel": { "type": "float", "default": 0.20  },
+		"tau_brake": { "type": "float", "default": 0.12  },
+	}
+
+func get_schema() -> Dictionary:
+	return get_own_schema()
 
 ## 单个运动模式的参数容器。
 ## 由 entity.gd 的运动模式注册表持有。

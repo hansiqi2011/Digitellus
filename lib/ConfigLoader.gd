@@ -97,6 +97,31 @@ static func extract(schema: Dictionary, target: Object) -> Dictionary:
 			out[key]  = _serialize(value, type)
 	return out
 
+## 合并两个 schema Dictionary，返回新对象（base + extension，extension 优先）。
+## 用于 get_schema() 的子类 override 实现。每次返回新对象，无需调用方 duplicate()。
+##
+## ── Schema 继承规范 ──────────────────────────────────────────────────────────
+## 所有需要 JSON 序列化的类遵循以下约定：
+##
+##   ## 本类新增字段（只含本层，不含父类字段）
+##   func get_own_schema() -> Dictionary:
+##       return { "field": { "type": "...", "default": ... }, ... }
+##
+##   ## 完整 schema（根类直接返回，子类合并后返回）
+##   # 根类：
+##   func get_schema() -> Dictionary:
+##       return get_own_schema()
+##   # 子类：
+##   func get_schema() -> Dictionary:
+##       return ConfigLoader.merge_schema(super.get_schema(), get_own_schema())
+##
+## 调用方一律使用 obj.get_schema()，无需感知继承层级。
+## ────────────────────────────────────────────────────────────────────────────
+static func merge_schema(base: Dictionary, extension: Dictionary) -> Dictionary:
+	var result := base.duplicate(true)
+	result.merge(extension, true)
+	return result
+
 ## 仅从 data Dictionary 中按 schema 提取并返回一个干净的 Dictionary，
 ## 不写入任何对象。用于数据中转或存档迁移。
 static func clean(schema: Dictionary, data: Dictionary) -> Dictionary:

@@ -6,35 +6,7 @@ extends CharacterBody2D
 @export_category("Configuration")
 @export_file(".json") var config_path: String = ""
 
-# ══════════════════════════════════════════════════════════════
-# CONFIG SCHEMAS（用于 ConfigLoader）
-# ══════════════════════════════════════════════════════════════
 
-## JSON state 节的 SCHEMA。
-static var SCHEMA_STATE: Dictionary = {
-	"max_hp": { "type": "int", "default": 100 },
-}
-
-## JSON abilities 节的 SCHEMA。
-static var SCHEMA_ABILITIES: Dictionary = {
-	"allow_move":   { "type": "bool", "default": true },
-	"allow_attack": { "type": "bool", "default": true },
-}
-
-## JSON combat 节（顶层字段，不含 modes）的 SCHEMA。
-static var SCHEMA_COMBAT: Dictionary = {
-	"attack":  { "type": "int", "default": 10 },
-	"defense": { "type": "int", "default": 5  },
-}
-
-## JSON movement 节（顶层字段，不含 modes）的 SCHEMA。
-static var SCHEMA_MOVEMENT: Dictionary = {
-	"air_control":             { "type": "float", "default": 0.0    },
-	"gravity_scale":           { "type": "float", "default": 1.0    },
-	"allow_jump":              { "type": "bool",  "default": false   },
-	"jump_force":              { "type": "float", "default": -500.0  },
-	"jump_horizontal_damping": { "type": "float", "default": 0.8    },
-}
 
 # ══════════════════════════════════════════════════════════════
 # CONFIGURABLE PSEUDO-CONSTANTS
@@ -657,11 +629,21 @@ func _apply_movement_mode(mode: MovementMode) -> void:
 
 func _apply_config(data: Dictionary) -> void:
 	# ── state ──────────────────────────────────────────────────
-	ConfigLoader.apply(SCHEMA_STATE,     self, data.get("state",     {}))
+	ConfigLoader.apply({
+		"max_hp": { "type": "int", "default": 100 },
+	}, self, data.get("state", {}))
+
 	# ── abilities ───────────────────────────────────────────────
-	ConfigLoader.apply(SCHEMA_ABILITIES, self, data.get("abilities", {}))
+	ConfigLoader.apply({
+		"allow_move":   { "type": "bool", "default": true },
+		"allow_attack": { "type": "bool", "default": true },
+	}, self, data.get("abilities", {}))
+
 	# ── combat ─────────────────────────────────────────────────
-	ConfigLoader.apply(SCHEMA_COMBAT,    self, data.get("combat",    {}))
+	ConfigLoader.apply({
+		"attack":  { "type": "int", "default": 10 },
+		"defense": { "type": "int", "default": 5  },
+	}, self, data.get("combat", {}))
 
 	# ── attack modes ────────────────────────────────────────────
 	var combat: Dictionary = data.get("combat", {})
@@ -672,7 +654,7 @@ func _apply_config(data: Dictionary) -> void:
 		# 以 entity 的 attack 属性为 damage 默认值
 		var m_with_defaults := { "damage": attack }
 		m_with_defaults.merge(m, true)
-		ConfigLoader.apply(AttackMode.SCHEMA, am, m_with_defaults)
+		ConfigLoader.apply(am.get_schema(), am, m_with_defaults)
 		am.angle = _parse_angle(m["attack_angle"]) if m.has("attack_angle") else PI
 		register_attack_mode(mode_name, am)
 
@@ -683,13 +665,19 @@ func _apply_config(data: Dictionary) -> void:
 
 	# ── movement ───────────────────────────────────────────────
 	var mov: Dictionary = data.get("movement", {})
-	ConfigLoader.apply(SCHEMA_MOVEMENT, self, mov)
+	ConfigLoader.apply({
+		"air_control":             { "type": "float", "default": 0.0    },
+		"gravity_scale":           { "type": "float", "default": 1.0    },
+		"allow_jump":              { "type": "bool",  "default": false   },
+		"jump_force":              { "type": "float", "default": -500.0  },
+		"jump_horizontal_damping": { "type": "float", "default": 0.8    },
+	}, self, mov)
 
 	# ── movement modes ─────────────────────────────────────────
 	var modes: Dictionary = mov.get("modes", {})
 	for mode_name in modes:
 		var mm := MovementMode.new()
-		ConfigLoader.apply(MovementMode.SCHEMA, mm, modes[mode_name])
+		ConfigLoader.apply(mm.get_schema(), mm, modes[mode_name])
 		register_movement_mode(mode_name, mm)
 
 	var default_mode: String = mov.get("default_mode", "")

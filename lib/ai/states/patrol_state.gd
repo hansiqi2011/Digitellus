@@ -11,10 +11,13 @@ extends AIState
 # 配置参数（由 AIEntityFactory 写入）
 # ══════════════════════════════════════════════════════════════
 
-## SCHEMA 用于 ConfigLoader，对应 JSON 中 states[] 中 type=="patrol" 的对象。
-static var SCHEMA: Dictionary = {
-	"patrol_range": { "type": "float", "default": 200.0 },
-}
+func get_own_schema() -> Dictionary:
+	return {
+		"patrol_range": { "type": "float", "default": 200.0 },
+	}
+
+func get_schema() -> Dictionary:
+	return get_own_schema()
 
 ## 巡逻半径（px）。
 @export var patrol_range: float = 200.0

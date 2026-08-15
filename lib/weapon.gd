@@ -15,6 +15,23 @@ extends AttackMode
 ## 武器注册表 ID（由 WeaponFactory 创建时写入，对应 WeaponRegistry 中的键）。
 var weapon_id: String = ""
 
+# ══════════════════════════════════════════════════════════════
+# SCHEMA（ConfigLoader 序列化规范）
+# ══════════════════════════════════════════════════════════════
+
+## Weapon 自身新增字段（不含 AttackMode 字段）。
+## weapon_id/swing_velocity/attacks/combo_graph/affinity 为运行时字段，不纳入 schema。
+func get_own_schema() -> Dictionary:
+	return {
+		"weapon_name": { "type": "String", "default": "" },
+		"weight":      { "type": "String", "default": "light"  },
+		"edge_type":   { "type": "String", "default": "sharp"  },
+	}
+
+## 完整 schema（含 AttackMode 继承字段）。
+func get_schema() -> Dictionary:
+	return ConfigLoader.merge_schema(super.get_schema(), get_own_schema())
+
 ## 武器名称（显示用）。
 var weapon_name: String = ""
 
@@ -61,28 +78,23 @@ func on_hit(target: Entity) -> int:
 ## 从 JSON Dictionary 批量设置属性。
 ## 子类 override 时需在开头调用 super._apply_config(data)。
 func _apply_config(data: Dictionary) -> void:
-	# 武器专属字段
-	if data.has("name"):      weapon_name = str(data["name"])
-	if data.has("weight"):    weight      = str(data["weight"])
-	if data.has("edge_type"): edge_type   = str(data["edge_type"])
-
-	# AttackMode 字段：用 ConfigLoader 解析（angle 单独处理）
-	# JSON 中 "parried" 对应字段 "parried_duration"，先做键名映射
-	var am_data := _remap_attack_data(data)
-	ConfigLoader.apply(AttackMode.SCHEMA, self, am_data)
+	# JSON 中 "name" 对应字段 "weapon_name"，"parried" 对应 "parried_duration"，先统一做键名映射
+	var remapped := _remap_weapon_data(data)
+	# 用完整 schema（含 AttackMode 继承字段）一次性 apply（angle 单独处理）
+	ConfigLoader.apply(get_schema(), self, remapped)
 	if data.has("attack_angle"):
 		angle = Entity._parse_angle(data["attack_angle"])
 
 	# 将武器本身注册为 "default" 姿势（无 attacks 字段时的 fallback）
 	attacks["default"] = self
 
-	# 解析具名攻击姿势（用 ConfigLoader，以武器自身属性为默认值）
+	# 解析具名攻击姿势（用 AttackMode schema，以武器自身属性为默认值）
 	var attacks_cfg: Dictionary = data.get("attacks", {})
 	for attack_id in attacks_cfg:
 		var a: Dictionary = attacks_cfg[attack_id]
 		var am := AttackMode.new()
 		# 先继承武器自身属性作为默认值，再按姿势数据覆盖
-		ConfigLoader.apply(AttackMode.SCHEMA, am, _inherit_defaults(a))
+		ConfigLoader.apply(am.get_schema(), am, _inherit_defaults(a))
 		am.angle = Entity._parse_angle(a["attack_angle"]) if a.has("attack_angle") else angle
 		attacks[attack_id] = am
 
@@ -98,10 +110,13 @@ func _apply_config(data: Dictionary) -> void:
 	if data.has("affinity"):
 		affinity = _parse_affinity(data["affinity"])
 
-## 将 JSON 中的攻击数据键名映射为 AttackMode.SCHEMA 的字段名。
-## 目前唯一的不一致：JSON "parried" → 字段 "parried_duration"。
-static func _remap_attack_data(src: Dictionary) -> Dictionary:
+## 将 JSON 键名映射为 schema 字段名。
+## 不一致处：JSON "name" → 字段 "weapon_name"，JSON "parried" → 字段 "parried_duration"。
+static func _remap_weapon_data(src: Dictionary) -> Dictionary:
 	var out := src.duplicate()
+	if out.has("name"):
+		out["weapon_name"] = out["name"]
+		out.erase("name")
 	if out.has("parried"):
 		out["parried_duration"] = out["parried"]
 		out.erase("parried")
@@ -119,7 +134,7 @@ func _inherit_defaults(a: Dictionary) -> Dictionary:
 		"parried_duration": parried_duration,
 		"knockback":        null,
 	}
-	var remapped := _remap_attack_data(a)
+	var remapped := _remap_weapon_data(a)
 	base.merge(remapped, true)  # remapped 中的键优先覆盖 base
 	# knockback 继承：若姿势未指定 knockback，沿用武器的 KnockbackData（按引用）
 	if not remapped.has("knockback") and knockback != null:
@@ -132,7 +147,7 @@ static func _parse_affinity(cfg) -> WeaponAffinity:
 	if cfg == null or not cfg is Dictionary:
 		return null
 	var wa := WeaponAffinity.new()
-	ConfigLoader.apply(WeaponAffinity.SCHEMA, wa, cfg)
+	ConfigLoader.apply(wa.get_schema(), wa, cfg)
 	return wa
 
 

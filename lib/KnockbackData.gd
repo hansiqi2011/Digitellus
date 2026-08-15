@@ -5,12 +5,16 @@ extends Resource
 ##
 ## SCHEMA 用于 ConfigLoader，对应 JSON 中的 knockback 对象。
 
-static var SCHEMA: Dictionary = {
-	"type":     { "type": "String", "default": "horizontal" },
-	"force_x":  { "type": "float",  "default": 300.0        },
-	"force_y":  { "type": "float",  "default": -400.0       },
-	"duration": { "type": "float",  "default": 0.2          },
-}
+func get_own_schema() -> Dictionary:
+	return {
+		"type":     { "type": "String", "default": "horizontal" },
+		"force_x":  { "type": "float",  "default": 300.0        },
+		"force_y":  { "type": "float",  "default": -400.0       },
+		"duration": { "type": "float",  "default": 0.2          },
+	}
+
+func get_schema() -> Dictionary:
+	return get_own_schema()
 
 ## 击退/击飞效果参数容器。
 ## 挂载在 AttackMode.knockback 上作为默认值，

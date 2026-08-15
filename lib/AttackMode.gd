@@ -3,29 +3,29 @@ extends Resource
 
 ## 单个攻击模式的参数容器。
 ##
-## SCHEMA 用于 ConfigLoader，覆盖除 angle 外的所有字段。
-## angle 字段因支持 "PI / 2" 等表达式字符串，由 Entity._parse_angle() 单独处理。
+## 注意：angle 字段因支持 "PI / 2" 等表达式字符串，不纳入 schema，
+## 由调用方（weapon.gd / entity.gd）单独用 Entity._parse_angle() 处理。
+## 注意：JSON 中键名为 "parried"，调用方需在传入 data 前将 "parried" 重命名为 "parried_duration"。
 
-static var SCHEMA: Dictionary = {
-	"damage":           { "type": "int",   "default": 10  },
-	"range":            { "type": "float", "default": 40.0 },
-	"cooldown":         { "type": "float", "default": 0.5  },
-	"windup":           { "type": "float", "default": 0.0  },
-	"swing":            { "type": "float", "default": 0.1  },
-	"parried_duration": { "type": "float", "default": 0.8 },
-	# 注意：JSON 中键名为 "parried"，调用方需在传入 data 前将 "parried" 重命名为 "parried_duration"
-	"knockback": {
-		"type":              "class",          # ConfigLoader.TYPE_CLASS
-		"class_constructor": KnockbackData,
-		"schema": {                            # KnockbackData.SCHEMA（内联，避免跨类 const 引用）
-			"type":     { "type": "String", "default": "horizontal" },
-			"force_x":  { "type": "float",  "default": 300.0        },
-			"force_y":  { "type": "float",  "default": -400.0       },
-			"duration": { "type": "float",  "default": 0.2          },
+func get_own_schema() -> Dictionary:
+	return {
+		"damage":           { "type": "int",   "default": 10  },
+		"range":            { "type": "float", "default": 40.0 },
+		"cooldown":         { "type": "float", "default": 0.5  },
+		"windup":           { "type": "float", "default": 0.0  },
+		"swing":            { "type": "float", "default": 0.1  },
+		"parried_duration": { "type": "float", "default": 0.8  },
+		"knockback": {
+			"type":              "class",
+			"class_constructor": KnockbackData,
+			"schema":            KnockbackData.new().get_own_schema(),
+			"default":           "_CL_USE_NULL_",
 		},
-		"default":           "_CL_USE_NULL_",  # ConfigLoader.USE_NULL
-	},
-}
+	}
+
+## 根类：直接返回自身 schema。
+func get_schema() -> Dictionary:
+	return get_own_schema()
 
 ## 单个攻击模式的参数容器。
 ## 由 Entity 的攻击模式注册表持有，切换模式时直接替换引用。

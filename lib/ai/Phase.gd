@@ -6,10 +6,14 @@ extends Resource
 ## SCHEMA 仅覆盖可直接赋值的字段（movement_mode_id / attack_mode_id）。
 ## states 是多态数组，由 AIEntityFactory._build_phase() 单独处理。
 
-static var SCHEMA: Dictionary = {
-	"movement_mode_id": { "type": "String", "default": "" },
-	"attack_mode_id":   { "type": "String", "default": "" },
-}
+func get_own_schema() -> Dictionary:
+	return {
+		"movement_mode_id": { "type": "String", "default": "" },
+		"attack_mode_id":   { "type": "String", "default": "" },
+	}
+
+func get_schema() -> Dictionary:
+	return get_own_schema()
 
 ## 行为有向图中的节点（Phase）。
 ## 每个 Phase 是一个信息综合体，描述"处于此阶段时应激活什么模式、并行运行哪些 State"。

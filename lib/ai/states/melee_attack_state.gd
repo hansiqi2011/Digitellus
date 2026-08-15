@@ -6,10 +6,13 @@ extends AIState
 ## 冷却和允许攻击检查已统一移至 Entity.try_attack()，
 ## 此类仅负责"范围判定 + 触发"。
 
-## SCHEMA 用于 ConfigLoader，对应 JSON 中 states[] 中 type=="melee" 的对象。
-static var SCHEMA: Dictionary = {
-	"attack_range": { "type": "float", "default": 80.0 },
-}
+func get_own_schema() -> Dictionary:
+	return {
+		"attack_range": { "type": "float", "default": 80.0 },
+	}
+
+func get_schema() -> Dictionary:
+	return get_own_schema()
 
 ## 攻击触发距离（px）。
 @export var attack_range: float = 80.0

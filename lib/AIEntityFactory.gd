@@ -119,7 +119,7 @@ static func _build_behavior(cfg: Dictionary) -> AIBehavior:
 
 static func _build_phase(cfg: Dictionary) -> Phase:
 	var phase := Phase.new()
-	ConfigLoader.apply(Phase.SCHEMA, phase, cfg)
+	ConfigLoader.apply(phase.get_schema(), phase, cfg)
 	var states_cfg: Array = cfg.get("states", [])
 	for s_cfg in states_cfg:
 		var state := _build_state(s_cfg)
@@ -140,12 +140,8 @@ static func _build_state(cfg: Dictionary) -> AIState:
 
 	var state: AIState = script.new()
 	match type:
-		"patrol":
-			ConfigLoader.apply(PatrolState.SCHEMA,      state, cfg)
-		"guard":
-			ConfigLoader.apply(GuardState.SCHEMA,       state, cfg)
-		"melee":
-			ConfigLoader.apply(MeleeAttackState.SCHEMA, state, cfg)
+		"patrol", "guard", "melee":
+			ConfigLoader.apply(state.get_schema(), state, cfg)
 		"move_to", "idle", "chase":
 			pass  # 无静态配置，运行时注入
 	return state
@@ -166,10 +162,8 @@ static func _build_transition(cfg: Dictionary) -> AITransition:
 	t.to_phase   = str(cfg.get("to",   ""))
 
 	match type:
-		"distance":
-			ConfigLoader.apply(DistanceTransition.SCHEMA, t, cfg)
-		"arrived":
-			ConfigLoader.apply(ArrivedTransition.SCHEMA,  t, cfg)
+		"distance", "arrived":
+			ConfigLoader.apply(t.get_schema(), t, cfg)
 		"hit":
 			pass
 
