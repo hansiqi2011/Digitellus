@@ -30,10 +30,10 @@ var version: int = 0
 # ══════════════════════════════════════════════════════════════
 
 ## 从完整存档 Dictionary 构建摘要。
-static func from_dict(slot_n: int, is_auto: bool, data: Dictionary) -> SaveSlot:
+static func from_dict(p_slot_n: int, p_is_auto: bool, data: Dictionary) -> SaveSlot:
 	var ss       := SaveSlot.new()
-	ss.slot_n    = slot_n
-	ss.is_auto   = is_auto
+	ss.slot_n    = p_slot_n
+	ss.is_auto   = p_is_auto
 	ss.exists    = true
 	var meta: Dictionary  = data.get("meta",  {})
 	var scene: Dictionary = data.get("scene", {})
@@ -44,10 +44,10 @@ static func from_dict(slot_n: int, is_auto: bool, data: Dictionary) -> SaveSlot:
 	return ss
 
 ## 构建一个表示"槽为空"的摘要。
-static func make_empty(slot_n: int, is_auto: bool) -> SaveSlot:
+static func make_empty(p_slot_n: int, p_is_auto: bool) -> SaveSlot:
 	var ss     := SaveSlot.new()
-	ss.slot_n  = slot_n
-	ss.is_auto = is_auto
+	ss.slot_n  = p_slot_n
+	ss.is_auto = p_is_auto
 	ss.exists  = false
 	return ss
 
@@ -70,9 +70,9 @@ func playtime_string() -> String:
 	if not exists:
 		return ""
 	var total := int(playtime)
-	var h := total / 3600
-	var m := (total % 3600) / 60
-	var s := total % 60
+	var h: int = total / 3600
+	var m: int = (total % 3600) / 60
+	var s: int = total % 60
 	return "%02d:%02d:%02d" % [h, m, s]
 
 ## 返回文件名（不含路径）。
