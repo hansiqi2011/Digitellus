@@ -629,17 +629,22 @@ func _apply_movement_mode(mode: MovementMode) -> void:
 
 func _apply_config(data: Dictionary) -> void:
 	# ── state ──────────────────────────────────────────────────
+	# schema 键名与属性名一致（大写），JSON 键名通过 _remap 映射
 	ConfigLoader.apply({
-		"max_hp": { "type": "int", "default": 100 },
-	}, self, data.get("state", {}))
+		"MAX_HP": { "type": "int", "default": 100 },
+	}, self, _remap_keys(data.get("state", {}), { "max_hp": "MAX_HP" }))
 
 	# ── abilities ───────────────────────────────────────────────
 	ConfigLoader.apply({
-		"allow_move":   { "type": "bool", "default": true },
-		"allow_attack": { "type": "bool", "default": true },
-	}, self, data.get("abilities", {}))
+		"ALLOW_MOVE":   { "type": "bool", "default": true },
+		"ALLOW_ATTACK": { "type": "bool", "default": true },
+	}, self, _remap_keys(data.get("abilities", {}), {
+		"allow_move":   "ALLOW_MOVE",
+		"allow_attack": "ALLOW_ATTACK",
+	}))
 
 	# ── combat ─────────────────────────────────────────────────
+	# attack / defense 属性名本身是小写，无需映射
 	ConfigLoader.apply({
 		"attack":  { "type": "int", "default": 10 },
 		"defense": { "type": "int", "default": 5  },
@@ -666,12 +671,18 @@ func _apply_config(data: Dictionary) -> void:
 	# ── movement ───────────────────────────────────────────────
 	var mov: Dictionary = data.get("movement", {})
 	ConfigLoader.apply({
-		"air_control":             { "type": "float", "default": 0.0    },
-		"gravity_scale":           { "type": "float", "default": 1.0    },
-		"allow_jump":              { "type": "bool",  "default": false   },
-		"jump_force":              { "type": "float", "default": -500.0  },
-		"jump_horizontal_damping": { "type": "float", "default": 0.8    },
-	}, self, mov)
+		"AIR_CONTROL":             { "type": "float", "default": 0.0    },
+		"GRAVITY_SCALE":           { "type": "float", "default": 1.0    },
+		"ALLOW_JUMP":              { "type": "bool",  "default": false   },
+		"JUMP_FORCE":              { "type": "float", "default": -500.0  },
+		"JUMP_HORIZONTAL_DAMPING": { "type": "float", "default": 0.8    },
+	}, self, _remap_keys(mov, {
+		"air_control":             "AIR_CONTROL",
+		"gravity_scale":           "GRAVITY_SCALE",
+		"allow_jump":              "ALLOW_JUMP",
+		"jump_force":              "JUMP_FORCE",
+		"jump_horizontal_damping": "JUMP_HORIZONTAL_DAMPING",
+	}))
 
 	# ── movement modes ─────────────────────────────────────────
 	var modes: Dictionary = mov.get("modes", {})
@@ -687,6 +698,17 @@ func _apply_config(data: Dictionary) -> void:
 
 	# ── 初始化运行时状态 ───────────────────────────────────────
 	hp = MAX_HP
+
+## 将 src 字典中的键按 mapping 重命名（{ 旧键: 新键 }），返回新字典。
+## 仅重命名 mapping 中出现的键，其余键原样保留。
+static func _remap_keys(src: Dictionary, mapping: Dictionary) -> Dictionary:
+	var out := src.duplicate()
+	for old_key in mapping:
+		if out.has(old_key):
+			var new_key: String = mapping[old_key]
+			out[new_key] = out[old_key]
+			out.erase(old_key)
+	return out
 
 ## 将角度字段值（数字或含 PI/TAU 的表达式字符串）解析为弧度 float。
 static func _parse_angle(val) -> float:

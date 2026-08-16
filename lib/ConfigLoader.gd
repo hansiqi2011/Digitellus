@@ -46,20 +46,20 @@ extends RefCounted
 # 类型常量
 # ══════════════════════════════════════════════════════════════
 
-const TYPE_INT        = "int"
-const TYPE_FLOAT      = "float"
-const TYPE_BOOL       = "bool"
-const TYPE_STRING     = "String"
-const TYPE_ARRAY      = "Array"
-const TYPE_DICT       = "Dictionary"
-const TYPE_VECTOR2    = "Vector2"
-const TYPE_COLOR      = "Color"
-const TYPE_CLASS      = "class"   # 嵌套类实例
+const TYPE_INT = "int"
+const TYPE_FLOAT = "float"
+const TYPE_BOOL = "bool"
+const TYPE_STRING = "String"
+const TYPE_ARRAY = "Array"
+const TYPE_DICT = "Dictionary"
+const TYPE_VECTOR2 = "Vector2"
+const TYPE_COLOR = "Color"
+const TYPE_CLASS = "class" # 嵌套类实例
 
 ## type == TYPE_CLASS 时，data 缺失则按 schema 递归填充默认值新建实例。
 const USE_SCHEMA = "_CL_USE_SCHEMA_"
 ## type == TYPE_CLASS 时，data 缺失则将字段置为 null。
-const USE_NULL   = "_CL_USE_NULL_"
+const USE_NULL = "_CL_USE_NULL_"
 
 # ══════════════════════════════════════════════════════════════
 # 公开 API
@@ -70,12 +70,12 @@ const USE_NULL   = "_CL_USE_NULL_"
 static func apply(schema: Dictionary, target: Object, data: Dictionary) -> void:
 	for key in schema:
 		var spec: Dictionary = schema[key]
-		var type: String     = spec.get("type", TYPE_STRING)
+		var type: String = spec.get("type", TYPE_STRING)
 
 		if type == TYPE_CLASS:
 			_apply_class(key, spec, target, data)
 		else:
-			var raw   = data.get(key, spec.get("default", null))
+			var raw = data.get(key, spec.get("default", null))
 			var value = _coerce(raw, type, spec.get("default", null))
 			target.set(key, value)
 
@@ -84,7 +84,7 @@ static func extract(schema: Dictionary, target: Object) -> Dictionary:
 	var out: Dictionary = {}
 	for key in schema:
 		var spec: Dictionary = schema[key]
-		var type: String     = spec.get("type", TYPE_STRING)
+		var type: String = spec.get("type", TYPE_STRING)
 
 		if type == TYPE_CLASS:
 			var instance = target.get(key)
@@ -94,7 +94,7 @@ static func extract(schema: Dictionary, target: Object) -> Dictionary:
 				out[key] = extract(spec.get("schema", {}), instance)
 		else:
 			var value = target.get(key)
-			out[key]  = _serialize(value, type)
+			out[key] = _serialize(value, type)
 	return out
 
 ## 合并两个 schema Dictionary，返回新对象（base + extension，extension 优先）。
@@ -128,7 +128,7 @@ static func clean(schema: Dictionary, data: Dictionary) -> Dictionary:
 	var out: Dictionary = {}
 	for key in schema:
 		var spec: Dictionary = schema[key]
-		var type: String     = spec.get("type", TYPE_STRING)
+		var type: String = spec.get("type", TYPE_STRING)
 
 		if type == TYPE_CLASS:
 			var sub_raw = data.get(key, null)
@@ -137,7 +137,7 @@ static func clean(schema: Dictionary, data: Dictionary) -> Dictionary:
 			else:
 				out[key] = null
 		else:
-			var raw  = data.get(key, spec.get("default", null))
+			var raw = data.get(key, spec.get("default", null))
 			out[key] = _coerce(raw, type, spec.get("default", null))
 	return out
 
@@ -150,11 +150,10 @@ static func _apply_class(
 		spec: Dictionary,
 		target: Object,
 		data: Dictionary) -> void:
-
-	var sub_schema:      Dictionary = spec.get("schema", {})
-	var ctor                        = spec.get("class_constructor", null)
-	var default_mode:   String      = spec.get("default", USE_NULL)
-	var sub_data                    = data.get(key, null)
+	var sub_schema: Dictionary = spec.get("schema", {})
+	var ctor = spec.get("class_constructor", null)
+	var default_mode: String = spec.get("default", USE_NULL)
+	var sub_data = data.get(key, null)
 
 	if sub_data == null:
 		# data 中不含该键
@@ -164,7 +163,7 @@ static func _apply_class(
 			USE_SCHEMA:
 				var instance = _new_instance(ctor, key)
 				if instance != null:
-					apply(sub_schema, instance, {})  # 用 schema 默认值填充
+					apply(sub_schema, instance, {}) # 用 schema 默认值填充
 				target.set(key, instance)
 			_:
 				push_warning("ConfigLoader: unknown default mode '%s' for class field '%s'."
@@ -183,7 +182,7 @@ static func _apply_class(
 	if not is_instance_valid(instance):
 		instance = _new_instance(ctor, key)
 	if instance != null:
-		apply(sub_schema, instance, sub_data)  # 递归
+		apply(sub_schema, instance, sub_data) # 递归
 	target.set(key, instance)
 
 ## 调用 class_constructor.new()，失败时打印警告并返回 null。
@@ -206,8 +205,8 @@ static func _coerce(raw, type: String, default_val):
 		TYPE_FLOAT:
 			return float(raw)
 		TYPE_BOOL:
-			if raw is bool:   return raw
-			if raw is int:    return raw != 0
+			if raw is bool: return raw
+			if raw is int: return raw != 0
 			if raw is String: return raw.to_lower() == "true"
 			return bool(raw)
 		TYPE_STRING:
@@ -261,12 +260,12 @@ static func _serialize(value, type: String):
 	match type:
 		TYPE_VECTOR2:
 			if value is Vector2:
-				return { "x": value.x, "y": value.y }
-			return { "x": 0.0, "y": 0.0 }
+				return {"x": value.x, "y": value.y}
+			return {"x": 0.0, "y": 0.0}
 		TYPE_COLOR:
 			if value is Color:
-				return { "r": value.r, "g": value.g, "b": value.b, "a": value.a }
-			return { "r": 1.0, "g": 1.0, "b": 1.0, "a": 1.0 }
+				return {"r": value.r, "g": value.g, "b": value.b, "a": value.a}
+			return {"r": 1.0, "g": 1.0, "b": 1.0, "a": 1.0}
 		TYPE_ARRAY:
 			if value is Array: return value.duplicate()
 			return []
@@ -284,12 +283,12 @@ static func _default_value(type: String, hint):
 	if hint != null and hint != USE_SCHEMA and hint != USE_NULL:
 		return _coerce(hint, type, null)
 	match type:
-		TYPE_INT:        return 0
-		TYPE_FLOAT:      return 0.0
-		TYPE_BOOL:       return false
-		TYPE_STRING:     return ""
-		TYPE_ARRAY:      return []
-		TYPE_DICT:       return {}
-		TYPE_VECTOR2:    return Vector2.ZERO
-		TYPE_COLOR:      return Color.WHITE
-		_:               return null
+		TYPE_INT: return 0
+		TYPE_FLOAT: return 0.0
+		TYPE_BOOL: return false
+		TYPE_STRING: return ""
+		TYPE_ARRAY: return []
+		TYPE_DICT: return {}
+		TYPE_VECTOR2: return Vector2.ZERO
+		TYPE_COLOR: return Color.WHITE
+		_: return null

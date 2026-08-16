@@ -7,7 +7,10 @@ extends Resource
 ## 由调用方（weapon.gd / entity.gd）单独用 Entity._parse_angle() 处理。
 ## 注意：JSON 中键名为 "parried"，调用方需在传入 data 前将 "parried" 重命名为 "parried_duration"。
 
-func get_own_schema() -> Dictionary:
+## 返回 AttackMode 自身字段的 schema（静态，非多态）。
+## 子类的 get_schema() 通过调用此静态方法获取父类字段，
+## 避免 super.get_schema() 内部调 get_own_schema() 时产生多态问题。
+static func _attack_mode_schema() -> Dictionary:
 	return {
 		"damage":           { "type": "int",   "default": 10  },
 		"range":            { "type": "float", "default": 40.0 },
@@ -23,9 +26,12 @@ func get_own_schema() -> Dictionary:
 		},
 	}
 
-## 根类：直接返回自身 schema。
+func get_own_schema() -> Dictionary:
+	return AttackMode._attack_mode_schema()
+
+## 根类：直接调静态方法，不经过多态的 get_own_schema()。
 func get_schema() -> Dictionary:
-	return get_own_schema()
+	return AttackMode._attack_mode_schema()
 
 ## 单个攻击模式的参数容器。
 ## 由 Entity 的攻击模式注册表持有，切换模式时直接替换引用。

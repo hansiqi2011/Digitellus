@@ -19,18 +19,23 @@ var weapon_id: String = ""
 # SCHEMA（ConfigLoader 序列化规范）
 # ══════════════════════════════════════════════════════════════
 
-## Weapon 自身新增字段（不含 AttackMode 字段）。
-## weapon_id/swing_velocity/attacks/combo_graph/affinity 为运行时字段，不纳入 schema。
-func get_own_schema() -> Dictionary:
+## Weapon 自身字段的静态 schema（非多态，供子类 get_schema() 调用）。
+static func _weapon_schema() -> Dictionary:
 	return {
-		"weapon_name": { "type": "String", "default": "" },
-		"weight":      { "type": "String", "default": "light"  },
-		"edge_type":   { "type": "String", "default": "sharp"  },
+		"weapon_name": { "type": "String", "default": ""      },
+		"weight":      { "type": "String", "default": "light" },
+		"edge_type":   { "type": "String", "default": "sharp" },
 	}
 
-## 完整 schema（含 AttackMode 继承字段）。
+func get_own_schema() -> Dictionary:
+	return Weapon._weapon_schema()
+
+## 完整 schema（含 AttackMode 继承字段，非多态路径）。
 func get_schema() -> Dictionary:
-	return ConfigLoader.merge_schema(super.get_schema(), get_own_schema())
+	return ConfigLoader.merge_schema(
+		AttackMode._attack_mode_schema(),
+		Weapon._weapon_schema()
+	)
 
 ## 武器名称（显示用）。
 var weapon_name: String = ""
