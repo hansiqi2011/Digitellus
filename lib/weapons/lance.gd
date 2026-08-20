@@ -39,9 +39,6 @@ func get_own_schema() -> Dictionary:
 		"data_speed_damage_scale": { "type": "float", "default": 0.05 },
 	}
 
-func get_schema() -> Dictionary:
-	return ConfigLoader.merge_schema(super.get_schema(), get_own_schema())
-
 func _apply_config(data: Dictionary) -> void:
 	super._apply_config(data)
 	ConfigLoader.apply(get_own_schema(), self, data)
