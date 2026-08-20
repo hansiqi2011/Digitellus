@@ -474,9 +474,9 @@ func get_own_save_schema() -> Dictionary:
 		"stamina": { "type": "float", "default": 100.0 },
 	}
 
-## 完整 save schema（含 Entity 通用字段）。
+## 完整 save schema（含 Entity 通用字段，精确引用静态方法避免多态问题）。
 func get_save_schema() -> Dictionary:
-	return ConfigLoader.merge_schema(super.get_save_schema(), get_own_save_schema())
+	return ConfigLoader.merge_schema(Entity._entity_save_schema(), get_own_save_schema())
 
 ## 序列化玩家运行时状态。
 func save_state() -> Dictionary:

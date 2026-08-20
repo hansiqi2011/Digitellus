@@ -704,18 +704,20 @@ func _apply_config(data: Dictionary) -> void:
 # 存档接口（ConfigLoader schema 驱动）
 # ══════════════════════════════════════════════════════════════
 
-## Entity 通用运行时状态字段的 save schema。
-## 子类通过 get_save_schema() 合并父类字段。
-func get_own_save_schema() -> Dictionary:
+## Entity 自身 save schema 的静态方法（非多态，供子类 get_save_schema() 精确调用）。
+static func _entity_save_schema() -> Dictionary:
 	return {
-		"hp":              { "type": "int",     "default": 0     },
-		"is_alive":        { "type": "bool",    "default": true  },
+		"hp":              { "type": "int",     "default": 0    },
+		"is_alive":        { "type": "bool",    "default": true },
 		"global_position": { "type": "Vector2", "default": { "x": 0.0, "y": 0.0 } },
 	}
 
-## 根类：完整 save schema（子类 merge 后返回）。
+func get_own_save_schema() -> Dictionary:
+	return Entity._entity_save_schema()
+
+## 根类：直接调静态方法，不经过多态的 get_own_save_schema()。
 func get_save_schema() -> Dictionary:
-	return get_own_save_schema()
+	return Entity._entity_save_schema()
 
 ## 序列化当前运行时状态。返回值将由 SaveData._merge_node_state() 分发。
 ## save_state() 的返回格式约定：{ "entities": { node_name: { ...fields } } }

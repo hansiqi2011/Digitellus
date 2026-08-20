@@ -106,7 +106,7 @@ func get_own_save_schema() -> Dictionary:
 	}
 
 func get_save_schema() -> Dictionary:
-	return ConfigLoader.merge_schema(super.get_save_schema(), get_own_save_schema())
+	return ConfigLoader.merge_schema(Entity._entity_save_schema(), get_own_save_schema())
 
 ## 序列化 Entity 通用字段 + AI Phase。
 func save_state() -> Dictionary:
