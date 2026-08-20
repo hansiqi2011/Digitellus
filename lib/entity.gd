@@ -696,7 +696,9 @@ func _apply_config(data: Dictionary) -> void:
 		DEFAULT_MODE = default_mode
 		set_movement_mode(default_mode)
 
-	# 运行时状态（hp 等）由存档系统负责，_apply_config 不再初始化
+	# hp 初始化为满血（出厂配置的合理初始状态）
+	# 读档时 load_state() 会在此之后再次覆盖为存档值
+	hp = MAX_HP
 
 # ══════════════════════════════════════════════════════════════
 # 存档接口（ConfigLoader schema 驱动）
