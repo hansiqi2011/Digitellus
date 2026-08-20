@@ -1,8 +1,8 @@
-{
+﻿{
     "weapon_type": "sword",
     "name": "剑",
     "damage": 20,
-    "range": 80.0,
+    "attack_range": 80.0,
     "attack_angle": "PI / 2",
     "cooldown": 0.3,
     "windup": 0.0,
@@ -18,7 +18,7 @@
     "attacks": {
         "slash_horizontal": {
             "damage": 20,
-            "range": 80.0,
+            "attack_range": 80.0,
             "attack_angle": "PI / 2",
             "cooldown": 0.3,
             "windup": 0.0,
@@ -28,7 +28,7 @@
         },
         "slash_down": {
             "damage": 25,
-            "range": 70.0,
+            "attack_range": 70.0,
             "attack_angle": "PI / 3",
             "cooldown": 0.4,
             "windup": 0.08,
@@ -38,7 +38,7 @@
         },
         "thrust": {
             "damage": 15,
-            "range": 110.0,
+            "attack_range": 110.0,
             "attack_angle": "PI / 6",
             "cooldown": 0.35,
             "windup": 0.05,

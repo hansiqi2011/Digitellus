@@ -1,4 +1,4 @@
-{
+﻿{
     "entity_type": "KAsR-04",
     "state": {
         "max_hp": 200
@@ -13,7 +13,7 @@
         "modes": {
             "melee": {
                 "damage": 20,
-                "range": 100.0,
+                "attack_range": 100.0,
                 "cooldown": 1.5,
                 "windup": 0.3,
                 "swing": 0.2,

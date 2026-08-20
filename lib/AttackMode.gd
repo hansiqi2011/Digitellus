@@ -13,7 +13,7 @@ extends Resource
 static func _attack_mode_schema() -> Dictionary:
 	return {
 		"damage":           { "type": "int",   "default": 10  },
-		"range":            { "type": "float", "default": 40.0 },
+		"attack_range":     { "type": "float", "default": 40.0 },
 		"cooldown":         { "type": "float", "default": 0.5  },
 		"windup":           { "type": "float", "default": 0.0  },
 		"swing":            { "type": "float", "default": 0.1  },
@@ -48,7 +48,7 @@ func get_schema() -> Dictionary:
 @export var damage: int = 10
 
 ## 攻击范围半径（px）。
-@export var range: float = 40.0
+@export var attack_range: float = 40.0
 
 ## 攻击冷却时间（s）。
 @export var cooldown: float = 0.5
@@ -79,7 +79,7 @@ func _init(
 	p_knockback:        KnockbackData = null
 ) -> void:
 	damage           = p_damage
-	range            = p_range
+	attack_range     = p_range
 	cooldown         = p_cooldown
 	windup           = p_windup
 	swing            = p_swing

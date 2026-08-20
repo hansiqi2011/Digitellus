@@ -161,10 +161,10 @@ static func _apply_class(
 			USE_NULL:
 				target.set(key, null)
 			USE_SCHEMA:
-				var instance = _new_instance(ctor, key)
-				if instance != null:
-					apply(sub_schema, instance, {}) # 用 schema 默认值填充
-				target.set(key, instance)
+				var new_inst = _new_instance(ctor, key)
+				if new_inst != null:
+					apply(sub_schema, new_inst, {}) # 用 schema 默认值填充
+				target.set(key, new_inst)
 			_:
 				push_warning("ConfigLoader: unknown default mode '%s' for class field '%s'."
 						% [default_mode, key])

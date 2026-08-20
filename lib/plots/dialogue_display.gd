@@ -48,7 +48,6 @@ signal event_triggered(event_name: String)
 ## RefCounted — 可以是 DialogueReader 或内部的 _BranchReader，统一用弱类型
 var _reader = null
 var _waiting_input:  bool           = false
-var _in_title:       bool           = false
 var _current_choice: DlgLine.DlgChoiceLine = null
 
 ## 选择器嵌套栈：每层存 { choice: DlgChoiceLine, reader: DialogueReader }
@@ -253,7 +252,7 @@ func _execute_script(code: String) -> void:
 	if err != OK:
 		push_error("DialogueDisplay: script parse error: %s" % expr.get_error_text())
 		return
-	var result = expr.execute([], self, true)
+	var _result = expr.execute([], self, true)
 	if expr.has_execute_failed():
 		push_error("DialogueDisplay: script execute error: %s" % expr.get_error_text())
 

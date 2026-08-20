@@ -132,7 +132,7 @@ static func _remap_weapon_data(src: Dictionary) -> Dictionary:
 func _inherit_defaults(a: Dictionary) -> Dictionary:
 	var base := {
 		"damage":           damage,
-		"range":            range,
+		"attack_range":     attack_range,
 		"cooldown":         cooldown,
 		"windup":           windup,
 		"swing":            swing,
@@ -154,5 +154,3 @@ static func _parse_affinity(cfg) -> WeaponAffinity:
 	var wa := WeaponAffinity.new()
 	ConfigLoader.apply(wa.get_schema(), wa, cfg)
 	return wa
-
-

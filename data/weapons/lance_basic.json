@@ -1,8 +1,8 @@
-{
+﻿{
     "weapon_type": "lance",
     "name": "骑枪",
     "damage": 15,
-    "range": 110.0,
+    "attack_range": 110.0,
     "attack_angle": "PI / 4",
     "cooldown": 1.2,
     "windup": 0.15,
@@ -20,7 +20,7 @@
     "attacks": {
         "slash_down": {
             "damage": 22,
-            "range": 100.0,
+            "attack_range": 100.0,
             "attack_angle": "PI / 4",
             "cooldown": 1.4,
             "windup": 0.20,
@@ -30,7 +30,7 @@
         },
         "slash_horizontal": {
             "damage": 15,
-            "range": 110.0,
+            "attack_range": 110.0,
             "attack_angle": "PI / 3",
             "cooldown": 1.2,
             "windup": 0.15,
@@ -40,7 +40,7 @@
         },
         "thrust": {
             "damage": 18,
-            "range": 140.0,
+            "attack_range": 140.0,
             "attack_angle": "PI / 8",
             "cooldown": 1.3,
             "windup": 0.18,

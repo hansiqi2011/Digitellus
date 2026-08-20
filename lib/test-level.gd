@@ -59,7 +59,7 @@ func start_dialogue(path: String) -> void:
 func _on_dialogue_ended() -> void:
 	pass  # 对话结束后的逻辑在此扩展
 
-func _on_dialogue_event(event_name: String) -> void:
+func _on_dialogue_event(_event_name: String) -> void:
 	pass  # 处理 % 语句触发的事件，在此扩展
 
 func _apply_debug(enabled: bool) -> void:

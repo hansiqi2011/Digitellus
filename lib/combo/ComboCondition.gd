@@ -10,5 +10,5 @@ extends Resource
 ##   外层 Array 元素间 OR 关系（任意一组满足即可）
 ##   内层 Array 元素间 AND 关系（所有条件同时满足）
 
-func is_met(ctx: HitContext) -> bool:
+func is_met(_ctx: HitContext) -> bool:
 	return false

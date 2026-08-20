@@ -147,7 +147,7 @@ func _setup_attack_debug_draw() -> void:
 func _draw_attack_range() -> void:
 	if _current_attack_mode == null:
 		return
-	var r := _current_attack_mode.range
+	var r := _current_attack_mode.attack_range
 	var a := _current_attack_mode.angle
 	var base_angle := 0.0 if facing_right else PI
 	var half       := a * 0.5
@@ -352,7 +352,7 @@ func get_attack_mode_resource(mode_name: String) -> AttackMode:
 func _check_parry() -> Entity:
 	if _current_attack_mode == null:
 		return null
-	_attack_shape.radius = _current_attack_mode.range
+	_attack_shape.radius = _current_attack_mode.attack_range
 	var query := PhysicsShapeQueryParameters2D.new()
 	query.shape          = _attack_shape
 	query.transform      = Transform2D(0.0, global_position)
@@ -393,7 +393,7 @@ static func _is_in_attack_sector(
 	src_facing_right: bool
 ) -> bool:
 	var to := target_pos - origin
-	if to.length() > mode.range:
+	if to.length() > mode.attack_range:
 		return false
 	if to.length_squared() == 0.0:
 		return true  # 完全重叠视为在扇形内
@@ -445,7 +445,7 @@ func try_attack() -> void:
 func _execute_attack_frame() -> void:
 	if _current_attack_mode == null:
 		return
-	_attack_shape.radius = _current_attack_mode.range
+	_attack_shape.radius = _current_attack_mode.attack_range
 	var query := PhysicsShapeQueryParameters2D.new()
 	query.shape          = _attack_shape
 	query.transform      = Transform2D(0.0, global_position)

@@ -138,15 +138,15 @@ func _dispatch(stripped: String, depth: int, line_num: int) -> DlgLine:
 # 内部：解析 : 对话行
 # ══════════════════════════════════════════════════════════════
 
-func _parse_dialogue(stripped: String, depth: int, line_num: int) -> DlgLine:
+func _parse_dialogue(stripped: String, _depth: int, line_num: int) -> DlgLine:
 	# 去掉开头的 ':'
 	var rest := stripped.substr(1)
 
 	var char_id := _current_char_id
 	var display_name := _current_display_name
 	var portrait := _current_portrait
-	var identity      # null = 顺延
-	var align_right   # null = 顺延
+	var identity     = null  # null = 顺延
+	var align_right  = null  # null = 顺延
 	var is_offscreen := false
 
 	# 尝试解析 [] 属性块
@@ -213,7 +213,7 @@ func _parse_dialogue(stripped: String, depth: int, line_num: int) -> DlgLine:
 # 内部：解析 [] 内的角色属性
 # ══════════════════════════════════════════════════════════════
 
-func _parse_char_attrs(block: String, line_num: int, attrs: Dictionary) -> String:
+func _parse_char_attrs(block: String, _line_num: int, attrs: Dictionary) -> String:
 	## attrs 为 out 参数字典，包含 char_id/display_name/portrait/identity/align_right/is_offscreen
 	## 字段标识规则：
 	##   #...       → 角色 ID（必填）
@@ -447,7 +447,7 @@ func _get_indent_depth(raw: String, line_num: int) -> int:
 			push_error("DialogueReader line %d: indent (%d spaces) is not a multiple of %d." \
 				% [line_num, spaces, INDENT_SPACES])
 			return -1
-		return spaces / INDENT_SPACES
+		return spaces / INDENT_SPACES as int
 	return 0
 
 func _strip_indent(raw: String, depth: int) -> String:
