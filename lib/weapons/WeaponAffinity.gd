@@ -39,6 +39,16 @@ func get_own_schema() -> Dictionary:
 func get_schema() -> Dictionary:
 	return get_own_schema()
 
+## 运行时状态字段的 save schema（与配置字段完全分离）。
+func get_save_schema() -> Dictionary:
+	return {
+		"affinity":              { "type": "float",      "default": 0.0 },
+		"unlock_points":         { "type": "int",        "default": 0   },
+		"total_affinity_earned": { "type": "float",      "default": 0.0 },
+		"unlocked_nodes":        { "type": "Dictionary", "default": {}  },
+		"accidental_counts":     { "type": "Dictionary", "default": {}  },
+	}
+
 # ══════════════════════════════════════════════════════════════
 # 配置（由 JSON 写入，运行时只读）
 # ══════════════════════════════════════════════════════════════

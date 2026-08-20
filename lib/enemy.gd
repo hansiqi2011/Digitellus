@@ -95,5 +95,44 @@ func _on_hit(body: Node2D) -> void:
 func _on_death() -> void:
 	queue_free()
 
+# ══════════════════════════════════════════════════════════════
+# 存档接口
+# ══════════════════════════════════════════════════════════════
+
+## Enemy 新增 save schema：AI Phase 名称。
+func get_own_save_schema() -> Dictionary:
+	return {
+		"ai_phase": { "type": "String", "default": "" },
+	}
+
+func get_save_schema() -> Dictionary:
+	return ConfigLoader.merge_schema(super.get_save_schema(), get_own_save_schema())
+
+## 序列化 Entity 通用字段 + AI Phase。
+func save_state() -> Dictionary:
+	var data := ConfigLoader.extract(get_save_schema(), self)
+	# ai_phase 不是 self 的直接属性，从 AIBehavior 子节点读取
+	for child in get_children():
+		if child is AIBehavior:
+			data["ai_phase"] = (child as AIBehavior).get_current_phase_name()
+			break
+	return { "entities": { name: data } }
+
+## 还原 Entity 通用字段 + AI Phase。
+func load_state(save_data: SaveData) -> void:
+	var data: Dictionary = save_data.entities.get(name, {})
+	if data.is_empty():
+		return
+	ConfigLoader.apply(get_save_schema(), self, data)
+	# 还原 AI Phase
+	var phase: String = str(data.get("ai_phase", ""))
+	if phase != "":
+		for child in get_children():
+			if child is AIBehavior:
+				(child as AIBehavior).restore_phase(phase)
+				break
+	if not is_alive:
+		queue_free()
+
 func _get_hit_flash_color() -> Color:
 	return Color(1.0, 0.25, 0.25, 1.0)  # 红色：敌人受击特效

@@ -56,6 +56,17 @@ func _ready() -> void:
 				if is_instance_valid(node) and node.has_method("load_state"):
 					node.call("load_state", data)
 
+	elif SaveSystem.pending_new_game:
+		SaveSystem.pending_new_game = false
+		await get_tree().process_frame
+		# 节点以场景默认状态就绪，collect 收集实际初始状态写入存档
+		var scene_path := get_tree().current_scene.scene_file_path
+		SaveSystem.current_data.collect(
+			SceneBase.get_saveables(), scene_path, 0.0
+		)
+		SaveSystem._write_file(SaveSystem.current_slot, false, SaveSystem.current_data.to_dict())
+		print("[SaveSystem] new game initial state saved → slot_%d_manual.json" % SaveSystem.current_slot)
+
 # ══════════════════════════════════════════════════════════════
 # 自动存档接入
 # ══════════════════════════════════════════════════════════════

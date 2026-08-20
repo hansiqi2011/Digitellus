@@ -71,6 +71,11 @@ func tick_physics(delta: float) -> void:
 func get_current_phase_name() -> String:
 	return _current_phase_name
 
+## 强制切换到指定 Phase（供存档系统读档时还原 AI 状态）。
+func restore_phase(phase_name: String) -> void:
+	if phase_name != "":
+		_switch_to(phase_name)
+
 ## 子类 override：处理 setup 时专属注入逻辑（如向 states 注入 target）。
 func _on_setup(_cfg: Dictionary) -> void:
 	pass

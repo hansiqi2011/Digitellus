@@ -30,6 +30,8 @@ static func migrate(data: Dictionary) -> Dictionary:
 		match version:
 			0:
 				data = _migrate_v0_to_v1(data)
+			1:
+				data = _migrate_v1_to_v2(data)
 			_:
 				push_error("SaveMigrator: no migration path from version %d." % version)
 				break
@@ -42,7 +44,6 @@ static func migrate(data: Dictionary) -> Dictionary:
 # ══════════════════════════════════════════════════════════════
 
 ## v0 → v1：初始版本（v0 为无 version 字段的旧存档）。
-## 补全所有 v1 必须字段的默认值。
 static func _migrate_v0_to_v1(data: Dictionary) -> Dictionary:
 	if not data.has("meta"):
 		data["meta"] = {}
@@ -70,5 +71,34 @@ static func _migrate_v0_to_v1(data: Dictionary) -> Dictionary:
 	data["plot"].setdefault("event_flags",    {})
 	data["plot"].setdefault("choices",        {})
 	data["plot"].setdefault("special_data",   {})
+
+	return data
+
+## v1 → v2：存档结构重构。
+## - 去除 scene.player_position（position 现在存于 entities.Judas.global_position）
+## - 去除顶层 player 字典，玩家数据迁入 entities.Judas
+## - 新增顶层 entities 字典
+static func _migrate_v1_to_v2(data: Dictionary) -> Dictionary:
+	data["meta"]["version"] = 2
+
+	# 将旧 player 字典 + scene.player_position 合并为 entities.Judas
+	var player: Dictionary = data.get("player", {})
+	var pos: Dictionary    = data.get("scene",  {}).get("player_position", { "x": 0.0, "y": 0.0 })
+	if not data.has("entities"):
+		data["entities"] = {}
+	data["entities"]["Judas"] = {
+		"hp":              player.get("hp",      100),
+		"is_alive":        true,
+		"global_position": pos,
+		"stamina":         player.get("stamina", 100.0),
+		"weapon":          player.get("weapon",  ""),
+	}
+
+	# 清理旧字段
+	data.erase("player")
+	if data.has("scene"):
+		data["scene"].erase("player_position")
+
+	data["scene"].setdefault("current_scene", "")
 
 	return data

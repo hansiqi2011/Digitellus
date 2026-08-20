@@ -3,29 +3,29 @@ extends RefCounted
 
 ## 运行时存档数据容器。
 ##
-## 持有当前游戏所有需要持久化的数据，分属五个子字典：
-##   meta    - 存档元信息（版本、时间戳、游戏时长）
-##   scene   - 当前场景和玩家位置
-##   player  - 玩家角色属性
-##   weapons - 所有武器的适配度/解锁状态
-##   plot    - 剧情数据（对话标志、事件标志、选择记录、special_data）
+## 持有当前游戏所有需要持久化的数据，分属六个子字典：
+##   meta     - 存档元信息（版本、时间戳、游戏时长）
+##   scene    - 当前场景路径
+##   entities - 场景中所有 Entity 的运行时状态 { node_name: { ...fields } }
+##   weapons  - 所有武器的适配度/解锁状态 { weapon_id: { ...affinity } }
+##   plot     - 剧情数据（对话标志、事件标志、选择记录、special_data）
 ##
 ## collect()  从场景树注册的可存档节点收集当前状态。
 ## apply()    将数据还原到场景树（切换场景后调用）。
 ## to_dict()  序列化为可 JSON 化的 Dictionary。
 ## from_dict() 从 Dictionary 反序列化。
 
-const CURRENT_VERSION: int = 1
+const CURRENT_VERSION: int = 2
 
 # ══════════════════════════════════════════════════════════════
 # 数据属性
 # ══════════════════════════════════════════════════════════════
 
-var meta: Dictionary    = {}
-var scene: Dictionary   = {}
-var player: Dictionary  = {}
-var weapons: Dictionary = {}
-var plot: Dictionary    = {}
+var meta: Dictionary     = {}
+var scene: Dictionary    = {}
+var entities: Dictionary = {}   ## { node_name: { ...save_schema fields } }
+var weapons: Dictionary  = {}   ## { weapon_id: { ...affinity save_schema } }
+var plot: Dictionary     = {}
 
 ## plot.special_data 的运行时实例存储。{ key: SpecialData }
 ## 序列化时通过 SpecialDataRegistry.save_all() 转为字典。
@@ -35,7 +35,10 @@ var _special_data_store: Dictionary = {}
 # 工厂方法
 # ══════════════════════════════════════════════════════════════
 
-## 创建一个携带默认值的新存档数据（新游戏用）。
+## 创建一个空的新存档数据容器（新游戏用）。
+## 运行时状态（hp、position 等）不再写死默认值——
+## SaveSystem.new_game() 切换到初始场景后，
+## 节点以场景默认位置/配置出生，再由 collect() 收集实际状态写入存档。
 static func make_default(initial_scene: String) -> SaveData:
 	var sd := SaveData.new()
 	sd.meta = {
@@ -43,16 +46,9 @@ static func make_default(initial_scene: String) -> SaveData:
 		"timestamp": int(Time.get_unix_time_from_system()),
 		"playtime":  0.0,
 	}
-	sd.scene = {
-		"current_scene": initial_scene,
-		"player_position": { "x": 0.0, "y": 0.0 },
-	}
-	sd.player = {
-		"hp":      100,
-		"stamina": 100.0,
-		"weapon":  "",
-	}
-	sd.weapons = {}
+	sd.scene    = { "current_scene": initial_scene }
+	sd.entities = {}
+	sd.weapons  = {}
 	sd.plot = {
 		"dialogue_flags": {},
 		"event_flags":    {},
@@ -107,19 +103,19 @@ func to_dict() -> Dictionary:
 	var p := plot.duplicate(true)
 	p["special_data"] = SpecialDataRegistry.save_all(_special_data_store)
 	return {
-		"meta":    meta.duplicate(),
-		"scene":   scene.duplicate(),
-		"player":  player.duplicate(),
-		"weapons": weapons.duplicate(true),
-		"plot":    p,
+		"meta":     meta.duplicate(),
+		"scene":    scene.duplicate(),
+		"entities": entities.duplicate(true),
+		"weapons":  weapons.duplicate(true),
+		"plot":     p,
 	}
 
 func from_dict(data: Dictionary) -> void:
-	meta    = data.get("meta",    {}).duplicate()
-	scene   = data.get("scene",   {}).duplicate()
-	player  = data.get("player",  {}).duplicate()
-	weapons = data.get("weapons", {}).duplicate(true)
-	plot    = data.get("plot",    {}).duplicate(true)
+	meta     = data.get("meta",     {}).duplicate()
+	scene    = data.get("scene",    {}).duplicate()
+	entities = data.get("entities", {}).duplicate(true)
+	weapons  = data.get("weapons",  {}).duplicate(true)
+	plot     = data.get("plot",     {}).duplicate(true)
 	# 反序列化 special_data 实例
 	var sd_raw: Dictionary = plot.get("special_data", {})
 	_special_data_store = SpecialDataRegistry.load_all(sd_raw)
@@ -172,18 +168,16 @@ func get_choices(dialogue_id: String) -> Array:
 
 ## 将节点的 save_state() 返回值按约定键合并到对应字段。
 ## 节点的 save_state() 应返回包含以下可选键的 Dictionary：
-##   "player"  → 合并到 self.player
-##   "weapons" → 合并到 self.weapons
-##   "scene"   → 合并到 self.scene（position 等）
-##   "plot"    → 合并到 self.plot（对话标志等）
+##   "entities" → 合并到 self.entities（{ node_name: { ...fields } }）
+##   "weapons"  → 合并到 self.weapons（{ weapon_id: { ...affinity } }）
+##   "plot"     → 合并到 self.plot（对话标志等）
 func _merge_node_state(state: Dictionary) -> void:
-	if state.has("player"):
-		player.merge(state["player"], true)
+	if state.has("entities"):
+		for node_name in state["entities"]:
+			entities[node_name] = state["entities"][node_name]
 	if state.has("weapons"):
 		for wid in state["weapons"]:
 			weapons[wid] = state["weapons"][wid]
-	if state.has("scene"):
-		scene.merge(state["scene"], true)
 	if state.has("plot"):
 		var p: Dictionary = state["plot"]
 		if p.has("dialogue_flags"):

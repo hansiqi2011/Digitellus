@@ -125,8 +125,8 @@ var _gravity: float = ProjectSettings.get_setting("physics/2d/default_gravity")
 # ══════════════════════════════════════════════════════════════
 
 func _ready() -> void:
-	hp = MAX_HP
 	_setup_attack_debug_draw()
+	SceneBase.register_saveable(self)
 
 func _process(_delta: float) -> void:
 	if _attack_debug_node != null:
@@ -696,8 +696,39 @@ func _apply_config(data: Dictionary) -> void:
 		DEFAULT_MODE = default_mode
 		set_movement_mode(default_mode)
 
-	# ── 初始化运行时状态 ───────────────────────────────────────
-	hp = MAX_HP
+	# 运行时状态（hp 等）由存档系统负责，_apply_config 不再初始化
+
+# ══════════════════════════════════════════════════════════════
+# 存档接口（ConfigLoader schema 驱动）
+# ══════════════════════════════════════════════════════════════
+
+## Entity 通用运行时状态字段的 save schema。
+## 子类通过 get_save_schema() 合并父类字段。
+func get_own_save_schema() -> Dictionary:
+	return {
+		"hp":              { "type": "int",     "default": 0     },
+		"is_alive":        { "type": "bool",    "default": true  },
+		"global_position": { "type": "Vector2", "default": { "x": 0.0, "y": 0.0 } },
+	}
+
+## 根类：完整 save schema（子类 merge 后返回）。
+func get_save_schema() -> Dictionary:
+	return get_own_save_schema()
+
+## 序列化当前运行时状态。返回值将由 SaveData._merge_node_state() 分发。
+## save_state() 的返回格式约定：{ "entities": { node_name: { ...fields } } }
+func save_state() -> Dictionary:
+	var data := ConfigLoader.extract(get_save_schema(), self)
+	return { "entities": { name: data } }
+
+## 从存档还原运行时状态。
+func load_state(save_data: SaveData) -> void:
+	var data: Dictionary = save_data.entities.get(name, {})
+	if data.is_empty():
+		return
+	ConfigLoader.apply(get_save_schema(), self, data)
+	if not is_alive:
+		queue_free()
 
 ## 将 src 字典中的键按 mapping 重命名（{ 旧键: 新键 }），返回新字典。
 ## 仅重命名 mapping 中出现的键，其余键原样保留。

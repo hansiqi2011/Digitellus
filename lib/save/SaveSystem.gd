@@ -39,6 +39,10 @@ var current_data: SaveData = null
 ## load_save() 置 true，base.gd 在场景就绪后读取并重置为 false。
 var pending_load: bool = false
 
+## 场景切换完成后是否需要执行新游戏首次 collect 并写入存档。
+## new_game() 置 true，base.gd 在场景就绪后读取并重置为 false。
+var pending_new_game: bool = false
+
 ## 场景开始时间（用于计算本次游玩时长）。
 var _session_start_time: float = 0.0
 
@@ -67,12 +71,12 @@ func _ready() -> void:
 # 新游戏
 # ══════════════════════════════════════════════════════════════
 
-## 在指定槽创建新游戏存档，写入 manual 版本，并加载初始场景。
+## 在指定槽创建新游戏存档，切换到初始场景后由 base.gd 完成首次 collect 并写入。
 func new_game(slot_n: int) -> void:
-	current_slot  = slot_n
-	current_data  = SaveData.make_default(INITIAL_SCENE)
+	current_slot        = slot_n
+	current_data        = SaveData.make_default(INITIAL_SCENE)
 	_session_start_time = Time.get_ticks_msec() / 1000.0
-	_write_file(slot_n, false, current_data.to_dict())
+	pending_new_game    = true
 	new_game_created.emit(slot_n)
 	get_tree().change_scene_to_file(INITIAL_SCENE)
 
