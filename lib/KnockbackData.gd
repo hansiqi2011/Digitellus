@@ -17,8 +17,7 @@ func get_schema() -> Dictionary:
 	return get_own_schema()
 
 ## 击退/击飞效果参数容器。
-## 挂载在 AttackMode.knockback 上作为默认值，
-## 也可在 ComboNode.knockback_override 上 override 具体招式的效果。
+## 挂载在 AttackMode.knockback 上作为默认值；运行时必须先复制。
 ##
 ## 类型：
 ##   "horizontal" — 纯水平击退，force_y 无效
@@ -37,3 +36,11 @@ func get_schema() -> Dictionary:
 
 ## 被击退期间无法自主移动的持续时间（s）。
 @export var duration: float = 0.2
+
+func copy() -> KnockbackData:
+	var result := KnockbackData.new()
+	result.type = type
+	result.force_x = force_x
+	result.force_y = force_y
+	result.duration = duration
+	return result

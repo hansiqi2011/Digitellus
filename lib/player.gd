@@ -6,6 +6,11 @@ const WeaponFactory := preload("res://lib/WeaponFactory.gd")
 
 @export_category("Configuration")
 const DEFAULT_CONFIG_PATH := "res://data/entities/player-controled-roles/Judas.json"
+const ATTACK_BINDINGS: Dictionary = {
+	&"Player_attack_slash_horizontal": &"slash_horizontal",
+	&"Player_attack_slash_down": &"slash_down",
+	&"Player_attack_thrust": &"thrust",
+}
 
 @export var weapon_id: String = ""
 
@@ -30,12 +35,12 @@ var _sprint_mode: MovementMode
 var history_accel: Vector2
 
 var _weapon: Weapon = null
-var _combo: ComboController = ComboController.new()
-var _current_direction: String = ""
+var _combo: ComboRuntime = ComboRuntime.new()
+var _current_direction: StringName = &""
 
-## SWING 期间的输入队列（先到先得，仅保留第一个）。
-## 每项：{ "attack_id": String, "direction": String }
-var _attack_queue: Array = []
+## SWING 期间先到先得的后继输入。
+## { attack_id, action_name, direction, held }
+var _attack_queue: Array[Dictionary] = []
 
 ## 头顶意外触发提示节点（场景中的 AccidentalComboHint 子节点）。
 var _accidental_hint: AccidentalComboHint = null
@@ -60,13 +65,12 @@ func _ready() -> void:
 
 	stamina = MAX_STAMINA
 	super._ready()
+	charge_resolved.connect(_on_charge_resolved)
 
 	if weapon_id != "":
 		_equip_weapon_internal(weapon_id)
 
-	# 查找或创建意外触发提示节点
 	_accidental_hint = _find_or_create_accidental_hint()
-
 	print("player.gd ready")
 
 # ══════════════════════════════════════════════════════════════
@@ -106,23 +110,23 @@ func equip_weapon(new_weapon_id: String) -> bool:
 	return true
 
 func _equip_weapon_internal(new_weapon_id: String) -> void:
-	var w := WeaponFactory.create_by_id(new_weapon_id)
-	if w == null:
+	var weapon := WeaponFactory.create_by_id(new_weapon_id)
+	if weapon == null:
 		return
-	_weapon = w
+	_weapon = weapon
 	register_attack_mode("weapon", _weapon)
 	set_attack_mode("weapon")
 	for attack_id in _weapon.attacks:
 		if attack_id != "default":
 			register_attack_mode(attack_id, _weapon.attacks[attack_id])
-	_combo.set_graph(_weapon.combo_graph)
-	_combo.set_affinity(_weapon.affinity)
+	_combo.configure(self, _weapon.combo_graph, _weapon.affinity)
 
 # ══════════════════════════════════════════════════════════════
 # PHYSICS LOOP
 # ══════════════════════════════════════════════════════════════
 
 func _physics_process(delta: float) -> void:
+	_combo.tick(delta)
 	# 硬直期间锁定所有输入（物理由基类照常处理）
 	if _stun_timer > 0.0:
 		do_gravity(delta)
@@ -146,10 +150,10 @@ func _physics_process(delta: float) -> void:
 	else:
 		dir = Input.get_axis("Player_move_left", "Player_move_right")
 
-	if dir > 0.0:
-		facing_right = true
-	elif dir < 0.0:
-		facing_right = false
+	if dir > 0.0 and not facing_right:
+		_attempt_turn(true)
+	elif dir < 0.0 and facing_right:
+		_attempt_turn(false)
 
 	_current_direction = _compute_direction_string()
 
@@ -165,19 +169,30 @@ func _physics_process(delta: float) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if _stun_timer > 0.0:
 		return
-	var attack_id := _get_attack_id_from_event(event)
-	if attack_id == "":
+	var attack_event := _get_attack_event(event)
+	if attack_event.is_empty():
 		return
-	match _attack_phase:
-		EntityState.IDLE:
-			_start_attack(attack_id)
-		EntityState.SWING:
-			if _attack_queue.is_empty():
-				_attack_queue.append({
-					"attack_id": attack_id,
-					"direction": _current_direction
-				})
-
+	var attack_id: StringName = attack_event["attack_id"]
+	var action_name: StringName = attack_event["action_name"]
+	var pressed: bool = attack_event["pressed"]
+	if is_charging():
+		if not pressed and _active_charge.input_action == action_name:
+			release_charge()
+		return
+	if pressed:
+		match _attack_phase:
+			EntityState.IDLE:
+				var combo_event := ComboEvent.make(ComboEvent.Kind.ATTACK_PRESSED, attack_id, action_name, _current_direction, true)
+				if not _combo.handle_event(combo_event):
+					_start_attack(attack_id)
+			EntityState.SWING:
+				if _attack_queue.is_empty():
+					_attack_queue.append({"attack_id": attack_id, "action_name": action_name, "direction": _current_direction, "held": true})
+	else:
+		for queued in _attack_queue:
+			if queued["action_name"] == action_name:
+				queued["held"] = false
+				break
 # ══════════════════════════════════════════════════════════════
 # ACTION OVERRIDES
 # ══════════════════════════════════════════════════════════════
@@ -207,228 +222,134 @@ func do_horizontal_move(delta: float) -> void:
 	super.do_horizontal_move(delta)
 	history_accel = acceleration
 
-func try_attack() -> void:
-	if _weapon != null:
-		_weapon.swing_velocity = velocity
-	super.try_attack()
 
 # ══════════════════════════════════════════════════════════════
 # Entity 虚方法 override
 # ══════════════════════════════════════════════════════════════
 
-## SWING 开始：通知 ComboController，并执行当前节点的攻击启动效果。
 func _on_swing_start() -> void:
-	_combo.on_swing_start()
-	var node := _combo.get_current_node()
-	if node == null:
-		return
-	# 构建攻击前 HitContext（target = null）
-	var ctx := _build_hit_context(null)
-	# 执行效果（如 OverrideAttackModeEffect 可在此修改 AttackMode）
-	node.apply_effects(ctx)
+	_combo.handle_event(ComboEvent.make(ComboEvent.Kind.SWING_STARTED, _current_attack_context.attack_id if _current_attack_context != null else &""))
 
-## 命中回调：构建 HitContext，执行节点效果，统一应用结果。
-func _on_hit(body: Node2D) -> void:
-	if not body is Entity:
-		return
-	var target_entity := body as Entity
-	var ctx := _build_hit_context(target_entity)
-
-	# 执行当前节点效果（修改 ctx）
-	var node := _combo.get_current_node()
-	if node != null:
-		node.apply_effects(ctx)
-
-	if ctx.is_cancelled:
-		return
-
-	# 造成伤害
-	var dealt: int = ctx.final_damage
-	if _weapon != null:
-		# 让 Weapon.on_hit() 计算伤害（如 Lance 的速度加成）
-		# 但使用 ctx.final_damage 作为 base，覆盖 Weapon 的默认 damage
-		var original_damage := _weapon.damage
-		_weapon.damage = ctx.final_damage
-		dealt = _weapon.on_hit(target_entity)
-		_weapon.damage = original_damage
-	else:
-		target_entity.take_damage(dealt, null)
-
-	# 适配度：造成伤害
+func _after_hit(result: HitResult) -> void:
 	if _weapon != null and _weapon.affinity != null:
-		_weapon.affinity.on_damage_dealt(dealt)
+		_weapon.affinity.on_damage_dealt(result.damage_dealt)
+		if result.killed:
+			_weapon.affinity.on_kill()
+	_combo.handle_event(ComboEvent.make(ComboEvent.Kind.HIT_REGISTERED, _current_attack_context.attack_id, &"", _current_direction, false, result))
+	print("[%s] hit [%s] for %d damage" % [name, result.target.name, result.damage_dealt])
 
-	# 适配度：击杀
-	if not target_entity.is_alive and _weapon != null and _weapon.affinity != null:
-		_weapon.affinity.on_kill()
-
-	# 通知连招控制器命中
-	_combo.on_hit_registered()
-
-	# 施加击退
-	_apply_knockback_to(body, ctx.knockback)
-
-	# 施加硬直
-	if ctx.stun_duration > 0.0:
-		target_entity.apply_stun(ctx.stun_duration)
-
-	print("[%s] hit [%s] for %d damage" % [name, body.name, dealt])
-	_log_hit(body)
-
-## 格挡成功回调。
 func _on_parry_success() -> void:
-	_combo.on_parry_success()
+	super._on_parry_success()
+	_combo.handle_event(ComboEvent.make(ComboEvent.Kind.PARRY_SUCCEEDED, _current_attack_context.attack_id if _current_attack_context != null else &""))
 
-## SWING 结束：从队列取出输入，尝试连招接续或发起普通攻击。
 func _on_swing_ended() -> void:
+	var result := AttackResult.new()
+	if _current_attack_context != null:
+		result.source_state_id = _current_attack_context.source_state_id
+		result.attack_id = _current_attack_context.attack_id
+		result.hit_any = _current_attack_context.hit_any
+		result.parried_any = _current_attack_context.parried_any
+	_combo.record_attack_result(result)
 	if _attack_queue.is_empty():
-		_combo.reset()
+		_combo.handle_event(ComboEvent.make(ComboEvent.Kind.ATTACK_FINISHED, result.attack_id, &"", _current_direction, false, result))
+		_combo.reset(&"combo_finished")
 		return
-
 	var queued: Dictionary = _attack_queue.pop_front()
-	var next_attack_id: String = queued["attack_id"]
-	var next_direction: String = queued["direction"]
-
-	# 构建接续用 HitContext
-	var ctx := _combo.build_continuation_context(self, next_attack_id, next_direction)
-
-	# 尝试在当前节点的 children 中找匹配的下一招
-	var next_node := _combo.advance(ctx)
-	if next_node != null:
-		# 连招接续：执行节点效果（含 CancelWindupEffect）
-		next_node.apply_effects(ctx)
-		_apply_combo_node(next_node, ctx)
-		# 适配度：连招节点成功接续
-		if _weapon != null and _weapon.affinity != null:
-			_weapon.affinity.on_combo_advanced()
-		# 视觉提示：意外触发时显示灯泡
-		if _combo.last_was_accidental and _accidental_hint != null:
-			_accidental_hint.show_hint()
-		# 连招节点触发占位动画
-		_on_combo_node_triggered(next_node, _combo.last_was_accidental)
-	else:
-		# 不是合法后继 → 普通攻击
-		_combo.reset()
-		_start_attack(next_attack_id, false)
-
+	var attack_id: StringName = queued["attack_id"]
+	var action_name: StringName = queued["action_name"]
+	var held: bool = bool(queued["held"]) and Input.is_action_pressed(action_name)
+	var combo_event := ComboEvent.make(ComboEvent.Kind.BUFFERED_ATTACK, attack_id, action_name, queued["direction"], held, result)
+	_attack_phase = EntityState.IDLE
+	if not _combo.handle_event(combo_event):
+		_combo.reset(&"buffer_fallback")
+		_start_attack(attack_id)
 # ══════════════════════════════════════════════════════════════
 # 攻击流程辅助
 # ══════════════════════════════════════════════════════════════
 
-## 触发一次攻击。
-## use_combo=true 时在连招树中找到对应节点；false 时作为独立普通攻击。
-func _start_attack(attack_id: String, use_combo: bool = true) -> void:
+func _start_attack(attack_id: StringName) -> bool:
 	if _weapon == null:
+		return false
+	var mode := _weapon.attacks.get(String(attack_id), _weapon) as AttackMode
+	return _start_resolved_attack(mode, attack_id, &"", null, false, [], [], [])
+
+func start_combo_attack(behavior: AttackBehavior, cause: ComboEvent, runtime: ComboRuntime) -> void:
+	if _weapon == null or behavior == null:
 		return
-	# 适配度：使用武器
-	if _weapon.affinity != null:
-		_weapon.affinity.on_weapon_used()
-	# 构建触发 HitContext
-	var ctx := HitContext.new()
-	ctx.attacker  = self
-	ctx.attack_id = attack_id
-	ctx.direction = _current_direction
-	ctx.hit_this_swing     = false
-	ctx.parried_this_swing = false
-	ctx.combo_index        = 0
-
-	var node: ComboNode = null
-	if use_combo:
-		node = _combo.start(ctx)
-
-	# 设置默认 AttackMode
-	var mode := _weapon.attacks.get(attack_id, _weapon) as AttackMode
-	_current_attack_mode = mode
-	_current_attack_mode_name = attack_id
-
-	if node != null:
-		ctx.attack_mode   = mode
-		ctx.combo_node    = node
-		ctx.base_damage   = mode.damage if mode != null else attack
-		ctx.final_damage  = ctx.base_damage
-		ctx.knockback     = mode.knockback if mode != null else null
-		# 执行节点效果（OverrideAttackModeEffect 可修改 AttackMode）
-		node.apply_effects(ctx)
-		# 若效果修改了 AttackMode，同步到 _current_attack_mode
-		if ctx.attack_mode != mode:
-			_current_attack_mode = ctx.attack_mode
-		# 视觉提示：意外触发时显示灯泡
+	var mode := _weapon.attacks.get(String(behavior.attack_mode_id), _weapon) as AttackMode
+	var charge_result := runtime.get_charge_result(behavior.charge_source_state_id) if behavior.charge_source_state_id != &"" else null
+	var state := runtime.get_current_state()
+	var source_state_id := state.state_id if state != null else &""
+	var started := _start_resolved_attack(mode, behavior.attack_mode_id, source_state_id, charge_result, behavior.skip_windup, behavior.attack_modifiers, behavior.hit_modifiers, behavior.hit_effects, cause.direction, runtime.get_combo_index())
+	if started:
 		if _combo.last_was_accidental and _accidental_hint != null:
 			_accidental_hint.show_hint()
-		# 连招节点触发占位动画
-		_on_combo_node_triggered(node, _combo.last_was_accidental)
+		_on_combo_node_triggered(state, _combo.last_was_accidental)
 
-	if _weapon != null:
-		_weapon.swing_velocity = velocity
-
-	if not ALLOW_ATTACK or _attack_phase != EntityState.IDLE or _stun_timer > 0.0:
-		return
-	if _current_attack_mode == null:
-		return
-	if _current_attack_mode.windup > 0.0:
-		_attack_phase_timer = _current_attack_mode.windup
-		_attack_phase = EntityState.WINDUP
-	else:
-		_attack_phase_timer = _current_attack_mode.swing
-		_attack_phase = EntityState.SWING
-		_hit_targets.clear()
-		_on_swing_start()
-
-## 应用连招节点接续（切换 AttackMode + 决定是否 cancel_windup）。
-func _apply_combo_node(node: ComboNode, ctx: HitContext) -> void:
-	# 同步 AttackMode（效果可能已修改）
-	var mode := ctx.attack_mode
+func _start_resolved_attack(
+	mode: AttackMode,
+	attack_id: StringName,
+	source_state_id: StringName,
+	charge_result: ChargeResult,
+	skip_windup: bool,
+	node_attack_modifiers: Array,
+	node_hit_modifiers: Array,
+	node_hit_effects: Array,
+	direction: StringName = &"",
+	combo_index: int = 0
+) -> bool:
 	if mode == null:
-		var aid := _get_attack_id_from_node(node)
-		mode = _weapon.attacks.get(aid, _weapon) as AttackMode
-	_current_attack_mode = mode
-	if mode != null:
-		_current_attack_mode_name = _get_attack_id_from_node(node)
+		return false
+	var context := AttackContext.new()
+	context.attacker = self
+	context.weapon = _weapon
+	context.source_mode = mode
+	context.mode = ResolvedAttackMode.from_mode(mode)
+	context.source_state_id = source_state_id
+	context.attack_id = attack_id
+	context.direction = direction if direction != &"" else _current_direction
+	context.combo_index = combo_index
+	context.charge_result = charge_result
+	if charge_result != null and charge_result.config != null:
+		charge_result.config.apply_gains(context.mode, charge_result.elapsed)
+	context.attack_modifiers.append_array(_weapon.attack_modifiers)
+	context.attack_modifiers.append_array(node_attack_modifiers)
+	context.hit_modifiers.append_array(_weapon.hit_modifiers)
+	context.hit_modifiers.append_array(node_hit_modifiers)
+	context.hit_effects.append_array(_weapon.hit_effects)
+	context.hit_effects.append_array(node_hit_effects)
+	var started := start_attack_context(context, skip_windup)
+	if started and _weapon.affinity != null:
+		_weapon.affinity.on_weapon_used()
+		if source_state_id != &"":
+			_weapon.affinity.on_combo_advanced()
+	return started
 
-	if _weapon != null:
-		_weapon.swing_velocity = velocity
+func _on_charge_resolved(result: ChargeResult) -> void:
+	var kind := ComboEvent.Kind.CHARGE_INTERRUPTED
+	match result.outcome:
+		ChargeResult.Outcome.SUCCEEDED:
+			kind = ComboEvent.Kind.CHARGE_SUCCEEDED
+		ChargeResult.Outcome.FAILED:
+			kind = ComboEvent.Kind.CHARGE_FAILED
+	_combo.handle_event(ComboEvent.make(kind, &"", &"", _current_direction, false, result))
 
-	if ctx.cancel_windup or (mode != null and mode.windup <= 0.0):
-		_attack_phase_timer = mode.swing if mode != null else 0.1
-		_attack_phase = EntityState.SWING
-		_hit_targets.clear()
-		_on_swing_start()
-	else:
-		_attack_phase_timer = mode.windup if mode != null else 0.0
-		_attack_phase = EntityState.WINDUP
+func _attempt_turn(new_facing_right: bool) -> void:
+	if is_charging():
+		match _active_charge.config.turn_policy:
+			ChargeConfig.ActionPolicy.BLOCK:
+				return
+			ChargeConfig.ActionPolicy.CANCEL:
+				cancel_charge(&"turn")
+	facing_right = new_facing_right
 
-## 从节点的 conditions 中提取 AttackIdCondition 的 expected_id。
-func _get_attack_id_from_node(node: ComboNode) -> String:
-	for group in node.conditions:
-		if group is ConditionGroup:
-			for cond in group.conditions:
-				if cond is AttackIdCondition:
-					return (cond as AttackIdCondition).expected_id
-	return ""
-
-## 构建命中用 HitContext。
-func _build_hit_context(target: Entity) -> HitContext:
-	var ctx := HitContext.new()
-	ctx.attacker           = self
-	ctx.target             = target
-	ctx.attack_mode        = _current_attack_mode
-	ctx.combo_node         = _combo.get_current_node()
-	ctx.combo_index        = max(_combo.get_combo_index(), 0)
-	ctx.base_damage        = _current_attack_mode.damage if _current_attack_mode != null else attack
-	ctx.final_damage       = ctx.base_damage
-	ctx.knockback          = _current_attack_mode.knockback if _current_attack_mode != null else null
-	ctx.hit_this_swing     = false
-	ctx.parried_this_swing = false
-	ctx.direction          = _current_direction
-	ctx.attack_id          = _current_attack_mode_name
-	return ctx
-
-## 将攻击键事件转换为 attack_id 字符串。
-func _get_attack_id_from_event(event: InputEvent) -> String:
-	if event.is_action_pressed("Player_attack_slash_horizontal", false): return "slash_horizontal"
-	if event.is_action_pressed("Player_attack_slash_down",       false): return "slash_down"
-	if event.is_action_pressed("Player_attack_thrust",           false): return "thrust"
-	return ""
+func _get_attack_event(event: InputEvent) -> Dictionary:
+	for action_name in ATTACK_BINDINGS:
+		if event.is_action_pressed(action_name, false):
+			return {"attack_id": ATTACK_BINDINGS[action_name], "action_name": action_name, "pressed": true}
+		if event.is_action_released(action_name):
+			return {"attack_id": ATTACK_BINDINGS[action_name], "action_name": action_name, "pressed": false}
+	return {}
 
 ## 将当前帧的 dir + 垂直输入转换为方向字符串。
 func _compute_direction_string() -> String:
@@ -447,10 +368,9 @@ func _compute_direction_string() -> String:
 ## 连招节点触发时的占位动画提示。
 ## 正式动画就位后，在此调用 AnimationPlayer 播放对应动画。
 ## is_accidental = true 时为意外触发（可播放不同动画）。
-func _on_combo_node_triggered(node: ComboNode, is_accidental: bool) -> void:
-	# 占位：仅打印日志，正式动画替换此处逻辑
+func _on_combo_node_triggered(state: ComboState, is_accidental: bool) -> void:
 	var label := "[ACCIDENTAL] " if is_accidental else ""
-	print("[ComboAnim] %strigger node '%s'" % [label, node.node_id])
+	print("[ComboAnim] %strigger state '%s'" % [label, state.state_id if state != null else &""])
 
 ## 查找或创建 AccidentalComboHint 子节点。
 func _find_or_create_accidental_hint() -> AccidentalComboHint:
@@ -541,6 +461,10 @@ func _format_hud_field(field: String) -> String:
 
 func _get_hit_flash_color() -> Color:
 	return Color(0.4, 0.7, 1.0, 1.0)
+
+func _on_attack_interrupted(reason: StringName) -> void:
+	_attack_queue.clear()
+	_combo.reset(reason)
 
 func take_damage(amount: int, _source_weapon: Weapon = null) -> void:
 	print("[Judas] suffer damage of %d" % amount)

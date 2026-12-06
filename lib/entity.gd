@@ -83,11 +83,16 @@ var _current_attack_mode_name: String = ""
 var _current_attack_mode: AttackMode = null   # 当前激活的 AttackMode 引用
 var DEFAULT_ATTACK_MODE: String = ""
 
+## 当前攻击独享的运行时上下文；共享 AttackMode 始终只读。
+var _current_attack_context: AttackContext = null
+var _active_charge: ActiveCharge = null
+
 # ── 实体状态机 ───────────────────────────────────────────────
 ## 描述实体当前处于什么行动状态。
 ## 不局限于攻击流程，也包含硬直、被格挡等非攻击状态。
 enum EntityState {
 	IDLE,
+	CHARGING,
 	WINDUP,
 	SWING,
 	COOLDOWN,
@@ -117,6 +122,11 @@ var hit_area_mask: int = 1
 ## 攻击判定形状（复用，避免每次攻击都 new）。
 var _attack_shape: CircleShape2D = CircleShape2D.new()
 
+
+signal charge_started
+signal charge_ready
+signal charge_full
+signal charge_resolved(result: ChargeResult)
 # ── 重力 ──────────────────────────────────────────────────────
 var _gravity: float = ProjectSettings.get_setting("physics/2d/default_gravity")
 
@@ -145,46 +155,38 @@ func _setup_attack_debug_draw() -> void:
 	add_child(_attack_debug_node)
 
 func _draw_attack_range() -> void:
-	if _current_attack_mode == null:
+	var mode = _get_active_attack_mode()
+	if mode == null:
 		return
-	var r := _current_attack_mode.attack_range
-	var a := _current_attack_mode.angle
+	var r: float = mode.attack_range
+	var a: float = mode.angle
 	var base_angle := 0.0 if facing_right else PI
-	var half       := a * 0.5
-	var arc_from   := base_angle - half
-	var arc_to     := base_angle + half
-	var steps      := 32
-	var rim        := Color(1.0, 0.0, 0.0, 0.9)
-
-	# 外层扇形（始终显示）
-	_draw_sector(_attack_debug_node, arc_from, arc_to, r,
-		Color(1.0, 0.0, 0.0, _HIT_AREA_ALPHA_IDLE), steps)
-
-	# 内层扇形（进度指示）
+	var half := a * 0.5
+	var arc_from := base_angle - half
+	var arc_to := base_angle + half
+	var steps := 32
+	var rim := Color(1.0, 0.0, 0.0, 0.9)
+	_draw_sector(_attack_debug_node, arc_from, arc_to, r, Color(1.0, 0.0, 0.0, _HIT_AREA_ALPHA_IDLE), steps)
 	match _attack_phase:
+		EntityState.CHARGING:
+			_draw_sector(_attack_debug_node, arc_from, arc_to, r * get_charge_ratio(), Color(0.2, 0.7, 1.0, _HIT_AREA_ALPHA_ACTIVE), steps)
 		EntityState.WINDUP:
-			if _current_attack_mode.windup > 0.0:
-				var progress := 1.0 - clampf(_attack_phase_timer / _current_attack_mode.windup, 0.0, 1.0)
-				_draw_sector(_attack_debug_node, arc_from, arc_to, r * progress,
-					Color(1.0, 0.8, 0.0, _HIT_AREA_ALPHA_ACTIVE), steps)  # 黄色：预备中
+			if mode.windup > 0.0:
+				var progress := 1.0 - clampf(_attack_phase_timer / mode.windup, 0.0, 1.0)
+				_draw_sector(_attack_debug_node, arc_from, arc_to, r * progress, Color(1.0, 0.8, 0.0, _HIT_AREA_ALPHA_ACTIVE), steps)
 		EntityState.SWING:
-			_draw_sector(_attack_debug_node, arc_from, arc_to, r,
-				Color(1.0, 0.0, 0.0, _HIT_AREA_ALPHA_ACTIVE), steps)      # 红色：命中有效期
+			_draw_sector(_attack_debug_node, arc_from, arc_to, r, Color(1.0, 0.0, 0.0, _HIT_AREA_ALPHA_ACTIVE), steps)
 		EntityState.COOLDOWN:
-			var progress := clampf(_attack_phase_timer / _current_attack_mode.cooldown, 0.0, 1.0)
-			_draw_sector(_attack_debug_node, arc_from, arc_to, r * progress,
-				Color(0.5, 0.5, 0.5, _HIT_AREA_ALPHA_ACTIVE), steps)      # 灰色：冷却中
+			var progress := clampf(_attack_phase_timer / maxf(mode.cooldown, 0.001), 0.0, 1.0)
+			_draw_sector(_attack_debug_node, arc_from, arc_to, r * progress, Color(0.5, 0.5, 0.5, _HIT_AREA_ALPHA_ACTIVE), steps)
 		EntityState.PARRIED:
-			var progress := clampf(_attack_phase_timer / _current_attack_mode.parried_duration, 0.0, 1.0)
-			_draw_sector(_attack_debug_node, arc_from, arc_to, r * progress,
-				Color(0.6, 0.6, 0.6, _HIT_AREA_ALPHA_ACTIVE), steps)      # 灰色：被格挡硬直，逐渐缩小
+			var progress := clampf(_attack_phase_timer / maxf(mode.parried_duration, 0.001), 0.0, 1.0)
+			_draw_sector(_attack_debug_node, arc_from, arc_to, r * progress, Color(0.6, 0.6, 0.6, _HIT_AREA_ALPHA_ACTIVE), steps)
 		EntityState.STUNNED:
-			_draw_sector(_attack_debug_node, arc_from, arc_to, r,
-				Color(0.5, 0.0, 0.8, _HIT_AREA_ALPHA_ACTIVE), steps)      # 紫色：硬直中
-
+			_draw_sector(_attack_debug_node, arc_from, arc_to, r, Color(0.5, 0.0, 0.8, _HIT_AREA_ALPHA_ACTIVE), steps)
 	_attack_debug_node.draw_arc(Vector2.ZERO, r, arc_from, arc_to, steps, rim, 1.5)
 	_attack_debug_node.draw_line(Vector2.ZERO, Vector2(cos(arc_from), sin(arc_from)) * r, rim, 1.5)
-	_attack_debug_node.draw_line(Vector2.ZERO, Vector2(cos(arc_to),   sin(arc_to))   * r, rim, 1.5)
+	_attack_debug_node.draw_line(Vector2.ZERO, Vector2(cos(arc_to), sin(arc_to)) * r, rim, 1.5)
 
 func _draw_sector(node: Node2D, arc_from: float, arc_to: float, radius: float, color: Color, steps: int) -> void:
 	if radius <= 0.0:
@@ -208,35 +210,27 @@ func _physics_process(delta: float) -> void:
 	_jumped_this_frame = false
 
 func _tick_attack_phase(delta: float) -> void:
-	# 硬直：计时，期间不推进攻击状态机
 	if _stun_timer > 0.0:
 		_stun_timer -= delta
 		if _stun_timer <= 0.0:
 			_stun_timer = 0.0
 			_attack_phase = EntityState.IDLE
 		return
+	if _attack_phase == EntityState.CHARGING:
+		_tick_charge(delta)
+		return
+	var mode = _get_active_attack_mode()
 	match _attack_phase:
 		EntityState.WINDUP:
 			_attack_phase_timer -= delta
 			if _attack_phase_timer <= 0.0:
-				# 检测格挡：扫描范围内是否有处于 SWING 阶段的敌对实体
 				var parry_source := _check_parry()
 				if parry_source != null:
-					print("[Parry] [%s] parried [%s] — %s → PARRIED, %s → SWING" % [
-						name, parry_source.name,
-						parry_source.name, name
-					])
 					parry_source._enter_parried()
-					_attack_phase_timer = _current_attack_mode.swing
-					_attack_phase = EntityState.SWING
-					_hit_targets.clear()
-					_on_swing_start()
+					_enter_swing()
 					_on_parry_success()
 				else:
-					_attack_phase_timer = _current_attack_mode.swing
-					_attack_phase = EntityState.SWING
-					_hit_targets.clear()
-					_on_swing_start()
+					_enter_swing()
 		EntityState.SWING:
 			_execute_attack_frame()
 			_attack_phase_timer -= delta
@@ -244,20 +238,21 @@ func _tick_attack_phase(delta: float) -> void:
 				_hit_targets.clear()
 				_on_swing_ended()
 				if _attack_phase == EntityState.SWING:
-					_attack_phase_timer = _current_attack_mode.cooldown
+					_attack_phase_timer = mode.cooldown if mode != null else 0.0
 					_attack_phase = EntityState.COOLDOWN
 		EntityState.COOLDOWN:
 			_attack_phase_timer -= delta
 			if _attack_phase_timer <= 0.0:
 				_attack_phase_timer = 0.0
 				_attack_phase = EntityState.IDLE
+				_current_attack_context = null
 		EntityState.PARRIED:
 			_attack_phase_timer -= delta
 			if _attack_phase_timer <= 0.0:
 				_attack_phase_timer = 0.0
 				_attack_phase = EntityState.IDLE
+				_current_attack_context = null
 		EntityState.STUNNED:
-			# STUNNED 由 _stun_timer 驱动（在函数顶部处理），此分支不应被执行
 			pass
 
 # ══════════════════════════════════════════════════════════════
@@ -269,6 +264,12 @@ func do_gravity(_delta: float) -> void:
 		acceleration.y += _gravity * GRAVITY_SCALE
 
 func do_jump(wants_jump: bool = false) -> void:
+	if is_charging() and wants_jump:
+		match _active_charge.config.jump_policy:
+			ChargeConfig.ActionPolicy.BLOCK:
+				return
+			ChargeConfig.ActionPolicy.CANCEL:
+				cancel_charge(&"jump")
 	if ALLOW_JUMP and wants_jump and is_on_floor():
 		takeoff_vel_x = velocity.x * JUMP_HORIZONTAL_DAMPING
 		velocity.x = takeoff_vel_x
@@ -276,35 +277,149 @@ func do_jump(wants_jump: bool = false) -> void:
 		_jumped_this_frame = true
 
 func do_horizontal_move(delta: float) -> void:
-	# 击退状态：用冲量速度覆盖正常移动，不响应 dir 输入
 	if _knockback_timer > 0.0:
 		_knockback_timer -= delta
 		velocity.x = _knockback_velocity.x
 		if _knockback_velocity.y != 0.0:
 			velocity.y = _knockback_velocity.y
-			_knockback_velocity.y = 0.0  # 垂直冲量只施加一帧
+			_knockback_velocity.y = 0.0
 		return
-
+	var movement_scale := 1.0
+	var input_dir := dir
+	if is_charging():
+		match _active_charge.config.movement_policy:
+			ChargeConfig.ActionPolicy.BLOCK:
+				input_dir = 0.0
+			ChargeConfig.ActionPolicy.CANCEL:
+				if not is_zero_approx(input_dir):
+					cancel_charge(&"movement")
+		if is_charging():
+			movement_scale = _active_charge.config.movement_speed_multiplier
+	var speed_limit := _current_speed * movement_scale
 	var on_ground := is_on_floor() and not _jumped_this_frame
 	var mode := get_movement_mode_resource(_current_mode_name)
-
 	if on_ground:
 		if mode != null and mode.is_instant:
-			velocity.x = dir * _current_speed
+			velocity.x = input_dir * speed_limit
 		else:
-			acceleration.x += dir * _HORIZONTAL_ACCELERATION
-			var is_braking: bool = dir == 0.0 or sign(dir) != sign(velocity.x)
+			acceleration.x += input_dir * _HORIZONTAL_ACCELERATION * movement_scale
+			var is_braking: bool = input_dir == 0.0 or sign(input_dir) != sign(velocity.x)
 			var drag := _DRAG_BRAKE if is_braking else _DRAG_ACCEL
 			velocity.x -= velocity.x * minf(drag * delta, 0.99)
-			velocity.x = clamp(velocity.x, -_current_speed, _current_speed)
+			velocity.x = clamp(velocity.x, -speed_limit, speed_limit)
 	else:
-		acceleration.x += dir * _HORIZONTAL_ACCELERATION * AIR_CONTROL
+		acceleration.x += input_dir * _HORIZONTAL_ACCELERATION * AIR_CONTROL * movement_scale
 		if takeoff_vel_x >= 0.0:
-			velocity.x = clamp(velocity.x, -_current_speed, max(takeoff_vel_x, 0.0))
+			velocity.x = clamp(velocity.x, -speed_limit, max(takeoff_vel_x, 0.0))
 		else:
-			velocity.x = clamp(velocity.x, min(takeoff_vel_x, 0.0), _current_speed)
+			velocity.x = clamp(velocity.x, min(takeoff_vel_x, 0.0), speed_limit)
 
 # ══════════════════════════════════════════════════════════════
+
+# ══════════════════════════════════════════════════════════════
+# CHARGE / ATTACK EXECUTION API
+# ══════════════════════════════════════════════════════════════
+
+func begin_charge(config: ChargeConfig, source_state_id: StringName, input_action: StringName) -> bool:
+	if config == null or _attack_phase != EntityState.IDLE or not ALLOW_ATTACK or _stun_timer > 0.0:
+		return false
+	_active_charge = ActiveCharge.new(config, source_state_id, input_action)
+	_attack_phase = EntityState.CHARGING
+	_attack_phase_timer = 0.0
+	charge_started.emit()
+	return true
+
+func release_charge() -> ChargeResult:
+	if _active_charge == null:
+		return null
+	var outcome := ChargeResult.Outcome.SUCCEEDED if _active_charge.elapsed >= _active_charge.config.required_duration else ChargeResult.Outcome.FAILED
+	return _resolve_charge(outcome, &"")
+
+func cancel_charge(reason: StringName) -> ChargeResult:
+	if _active_charge == null:
+		return null
+	return _resolve_charge(ChargeResult.Outcome.INTERRUPTED, reason)
+
+func _resolve_charge(outcome: ChargeResult.Outcome, reason: StringName) -> ChargeResult:
+	var active := _active_charge
+	var result := ChargeResult.new()
+	result.source_state_id = active.source_state_id
+	result.outcome = outcome
+	result.elapsed = minf(active.elapsed, active.config.max_duration)
+	result.ratio = clampf(result.elapsed / active.config.max_duration, 0.0, 1.0)
+	result.was_full = result.elapsed >= active.config.max_duration
+	result.interrupt_reason = reason
+	result.config = active.config
+	_active_charge = null
+	_attack_phase = EntityState.IDLE
+	_attack_phase_timer = 0.0
+	charge_resolved.emit(result)
+	return result
+
+func _tick_charge(delta: float) -> void:
+	if _active_charge == null:
+		_attack_phase = EntityState.IDLE
+		return
+	_active_charge.elapsed = minf(_active_charge.elapsed + delta, _active_charge.config.max_duration)
+	if not _active_charge.ready_emitted and _active_charge.elapsed >= _active_charge.config.required_duration:
+		_active_charge.ready_emitted = true
+		charge_ready.emit()
+	if not _active_charge.full_emitted and _active_charge.elapsed >= _active_charge.config.max_duration:
+		_active_charge.full_emitted = true
+		charge_full.emit()
+		if _active_charge.config.full_policy == ChargeConfig.FullPolicy.AUTO_RELEASE:
+			release_charge()
+
+func is_charging() -> bool:
+	return _active_charge != null
+
+func get_charge_elapsed() -> float:
+	return _active_charge.elapsed if _active_charge != null else 0.0
+
+func get_charge_ratio() -> float:
+	return clampf(_active_charge.elapsed / _active_charge.config.max_duration, 0.0, 1.0) if _active_charge != null else 0.0
+
+func can_release_charge() -> bool:
+	return _active_charge != null and _active_charge.elapsed >= _active_charge.config.required_duration
+
+func can_turn_while_charging() -> bool:
+	return _active_charge == null or _active_charge.config.turn_policy != ChargeConfig.ActionPolicy.BLOCK
+
+func begin_recovery(duration: float) -> void:
+	if _attack_phase == EntityState.IDLE:
+		_attack_phase = EntityState.COOLDOWN
+		_attack_phase_timer = maxf(duration, 0.0)
+
+func start_attack_context(context: AttackContext, skip_windup: bool = false) -> bool:
+	if context == null or context.mode == null or not ALLOW_ATTACK or _attack_phase != EntityState.IDLE or _stun_timer > 0.0:
+		return false
+	_current_attack_context = context
+	_current_attack_mode = context.source_mode
+	_current_attack_mode_name = String(context.attack_id)
+	if skip_windup or context.mode.windup <= 0.0:
+		_enter_swing()
+	else:
+		_attack_phase_timer = context.mode.windup
+		_attack_phase = EntityState.WINDUP
+	return true
+
+func _get_active_attack_mode():
+	return _current_attack_context.mode if _current_attack_context != null else _current_attack_mode
+
+func _enter_swing() -> void:
+	var mode = _get_active_attack_mode()
+	if mode == null:
+		_attack_phase = EntityState.IDLE
+		return
+	if _current_attack_context != null:
+		_current_attack_context.captured_velocity = velocity
+		for modifier in _current_attack_context.attack_modifiers:
+			if modifier != null:
+				modifier.apply(_current_attack_context)
+	_attack_phase_timer = mode.swing
+	_attack_phase = EntityState.SWING
+	_hit_targets.clear()
+	_on_swing_start()
 # ATTACK MODE API
 # ══════════════════════════════════════════════════════════════
 
@@ -340,140 +455,116 @@ func get_attack_mode_resource(mode_name: String) -> AttackMode:
 # ATTACK EXECUTION
 # ══════════════════════════════════════════════════════════════
 
-## 双向扇形点测试：检测是否有处于 WINDUP 的敌对实体与自己的攻击扇形相交。
-## 触发语义：自己（格挡方）WINDUP 归零瞬间，对方（被格挡方）正在 WINDUP 中，
-##            双方武器将要相撞 → 对方攻击被提前打断，进入 PARRIED。
-## 条件：
-##   1. 对方处于 WINDUP 阶段
-##   2. 对方圆心在自己的攻击扇形内（自己能打到对方）
-##   3. 自己圆心在对方的攻击扇形内（对方能打到自己）
-## 三条件同时满足 → 触发格挡。
-## 返回第一个满足条件的 Entity，或 null。
 func _check_parry() -> Entity:
-	if _current_attack_mode == null:
+	var mode = _get_active_attack_mode()
+	if mode == null:
 		return null
-	_attack_shape.radius = _current_attack_mode.attack_range
+	_attack_shape.radius = mode.attack_range
 	var query := PhysicsShapeQueryParameters2D.new()
-	query.shape          = _attack_shape
-	query.transform      = Transform2D(0.0, global_position)
+	query.shape = _attack_shape
+	query.transform = Transform2D(0.0, global_position)
 	query.collision_mask = hit_area_mask
-	query.exclude        = [get_rid()]
-	var hits := get_world_2d().direct_space_state.intersect_shape(query)
-	for hit in hits:
+	query.exclude = [get_rid()]
+	for hit in get_world_2d().direct_space_state.intersect_shape(query):
 		var body := hit["collider"] as Entity
-		if body == null:
+		if body == null or body._attack_phase != EntityState.WINDUP:
 			continue
-		# 对方必须处于 WINDUP（即将挥击，尚未命中）
-		if body._attack_phase != EntityState.WINDUP:
-			continue
-		if body._current_attack_mode == null:
-			continue
-		# 条件2：对方在自己扇形内（自己能打到对方）
-		var c2 := _is_in_attack_sector(body.global_position, _current_attack_mode, global_position, facing_right)
-		# 条件3：自己在对方扇形内（对方能打到自己）
-		var c3 := _is_in_attack_sector(global_position, body._current_attack_mode, body.global_position, body.facing_right)
-		print("[Parry?] [%s] checking [%s]: in_windup=%s, c2(self→body)=%s, c3(body→self)=%s" % [
-			name, body.name,
-			body._attack_phase == EntityState.WINDUP,
-			c2, c3
-		])
-		if not c2:
-			continue
-		if not c3:
-			continue
-		return body
+		var body_mode = body._get_active_attack_mode()
+		if body_mode != null and _is_in_attack_sector(body.global_position, mode, global_position, facing_right) and _is_in_attack_sector(global_position, body_mode, body.global_position, body.facing_right):
+			return body
 	return null
 
-## 判断点 target_pos 是否在攻击扇形内。
-## origin：扇形圆心；mode：攻击参数；facing_right：朝向。
-static func _is_in_attack_sector(
-	target_pos: Vector2,
-	mode: AttackMode,
-	origin: Vector2,
-	src_facing_right: bool
-) -> bool:
+static func _is_in_attack_sector(target_pos: Vector2, mode, origin: Vector2, src_facing_right: bool) -> bool:
 	var to := target_pos - origin
 	if to.length() > mode.attack_range:
 		return false
 	if to.length_squared() == 0.0:
-		return true  # 完全重叠视为在扇形内
+		return true
 	var facing_dir := Vector2.RIGHT if src_facing_right else Vector2.LEFT
-	var angle := facing_dir.angle_to(to.normalized())
-	return abs(angle) <= mode.angle * 0.5
+	return abs(facing_dir.angle_to(to.normalized())) <= mode.angle * 0.5
 
-## 进入 PARRIED 状态（被格挡）。子类可 override 以触发动画/音效。
 func _enter_parried() -> void:
-	_attack_phase_timer = _current_attack_mode.parried_duration if _current_attack_mode != null else 0.8
+	var mode = _get_active_attack_mode()
+	_attack_phase_timer = mode.parried_duration if mode != null else 0.8
 	_attack_phase = EntityState.PARRIED
 	_hit_targets.clear()
+	_on_attack_interrupted(&"parried")
 
-## 成功格挡对方后的回调（我方 WINDUP→SWING 成功，对方进入 PARRIED）。
-## 子类可 override 以触发格挡成功动画/音效。
 func _on_parry_success() -> void:
-	pass
+	if _current_attack_context != null:
+		_current_attack_context.parried_any = true
 
-## SWING 阶段开始时的回调。子类可 override（如 ComboController 重置命中标志）。
 func _on_swing_start() -> void:
 	pass
 
-## SWING 阶段结束时的回调。
-## 子类（Player）override 以消费连招缓冲、决定接续还是进入 COOLDOWN。
-## 默认实现什么都不做（走 _tick_attack_phase 中的默认 COOLDOWN 分支）。
 func _on_swing_ended() -> void:
 	pass
 
-## 统一攻击入口：仅在 IDLE 且允许攻击时启动流程。
-## 子类可 override 以注入额外前置逻辑（如记录 swing_velocity）。
+func _on_attack_interrupted(_reason: StringName) -> void:
+	pass
+
 func try_attack() -> void:
-	if not ALLOW_ATTACK:
-		return
-	if _attack_phase != EntityState.IDLE:
-		return
-	if _stun_timer > 0.0:
-		return
 	if _current_attack_mode == null:
 		return
-	if _current_attack_mode.windup > 0.0:
-		_attack_phase_timer = _current_attack_mode.windup
-		_attack_phase = EntityState.WINDUP
-	else:
-		_attack_phase_timer = _current_attack_mode.swing
-		_attack_phase = EntityState.SWING
-		_hit_targets.clear()
+	var context := AttackContext.new()
+	context.attacker = self
+	context.source_mode = _current_attack_mode
+	context.mode = ResolvedAttackMode.from_mode(_current_attack_mode)
+	context.attack_id = _current_attack_mode_name
+	start_attack_context(context)
 
 ## SWING 期间每帧调用：扫描范围内目标，跳过已命中者。
 func _execute_attack_frame() -> void:
-	if _current_attack_mode == null:
+	var mode = _get_active_attack_mode()
+	if mode == null:
 		return
-	_attack_shape.radius = _current_attack_mode.attack_range
+	_attack_shape.radius = mode.attack_range
 	var query := PhysicsShapeQueryParameters2D.new()
-	query.shape          = _attack_shape
-	query.transform      = Transform2D(0.0, global_position)
+	query.shape = _attack_shape
+	query.transform = Transform2D(0.0, global_position)
 	query.collision_mask = hit_area_mask
-	query.exclude        = [get_rid()]
-	var hits := get_world_2d().direct_space_state.intersect_shape(query)
+	query.exclude = [get_rid()]
 	var facing_dir := Vector2.RIGHT if facing_right else Vector2.LEFT
-	var half_angle := _current_attack_mode.angle * 0.5
-	for hit in hits:
-		var body := hit["collider"] as Node2D
-		if body == null:
-			continue
-		if _hit_targets.has(body):
+	for hit in get_world_2d().direct_space_state.intersect_shape(query):
+		var body := hit["collider"] as Entity
+		if body == null or _hit_targets.has(body):
 			continue
 		var to_target := body.global_position - global_position
-		if to_target.length_squared() > 0.0:
-			var a := facing_dir.angle_to(to_target.normalized())
-			if abs(a) > half_angle:
-				continue
+		if to_target.length_squared() > 0.0 and abs(facing_dir.angle_to(to_target.normalized())) > mode.angle * 0.5:
+			continue
 		_hit_targets.append(body)
 		_on_hit(body)
 
-## 命中回调虚方法。基类默认用 attack 属性造成伤害，并应用击退。
-## Player override 以转发给 Weapon.on_hit()。
 func _on_hit(body: Node2D) -> void:
-	if body is Entity:
-		(body as Entity).take_damage(attack, null)
-	_apply_knockback_to(body, _current_attack_mode.knockback if _current_attack_mode != null else null)
+	if not body is Entity or _current_attack_context == null:
+		return
+	var context := HitContext.from_attack(_current_attack_context, body as Entity)
+	for modifier in _current_attack_context.hit_modifiers:
+		if modifier != null:
+			modifier.apply(context)
+	if context.is_cancelled:
+		return
+	context.target.take_damage(context.final_damage, _current_attack_context.weapon)
+	_apply_knockback_to(context.target, context.knockback)
+	if context.stun_duration > 0.0:
+		context.target.apply_stun(context.stun_duration)
+	_current_attack_context.hit_any = true
+	var result := HitResult.new()
+	result.attack = _current_attack_context
+	result.attacker = self
+	result.target = context.target
+	result.damage_dealt = context.final_damage
+	result.killed = not context.target.is_alive
+	result.knockback_applied = context.knockback != null
+	result.stun_applied = context.stun_duration > 0.0
+	for effect in _current_attack_context.hit_effects:
+		if effect != null:
+			effect.apply(result)
+	_after_hit(result)
+	_log_hit(body)
+
+func _after_hit(_result: HitResult) -> void:
+	pass
 
 ## 将击退效果施加到目标。knockback_data 为 null 时不击退。
 ## 子类（Player）可在 _on_hit() 中改用连招节点的 override 值后再调此方法。
@@ -497,11 +588,14 @@ func apply_knockback(data: KnockbackData, source_facing_right: bool) -> void:
 func apply_stun(duration: float) -> void:
 	if duration <= 0.0:
 		return
-	# 中断当前攻击流程
+	if is_charging():
+		cancel_charge(&"stunned")
 	_attack_phase = EntityState.STUNNED
 	_attack_phase_timer = 0.0
+	_current_attack_context = null
 	_hit_targets.clear()
 	_stun_timer = duration
+	_on_attack_interrupted(&"stunned")
 
 ## 保留向后兼容。
 func do_attack() -> void:
@@ -519,11 +613,16 @@ func _log_hit(body: Node2D) -> void:
 func take_damage(amount: int, _source_weapon: Weapon = null) -> void:
 	if not is_alive:
 		return
+	if is_charging() and _active_charge.config.cancel_on_damage:
+		cancel_charge(&"damage")
 	hp = max(hp - amount, 0)
 	if hp == 0:
+		if is_charging():
+			cancel_charge(&"death")
 		is_alive = false
 		process_mode = Node.PROCESS_MODE_DISABLED
 		_on_death()
+		_on_attack_interrupted(&"death")
 	hit_received.emit(_source_weapon)
 	_play_hit_flash()
 
@@ -579,6 +678,8 @@ func _format_hud_field(field: String) -> String:
 			var phase_name: String = EntityState.keys()[_attack_phase]
 			if _attack_phase == EntityState.IDLE:
 				return "  state:   idle"
+			if _attack_phase == EntityState.CHARGING:
+				return "  charge:  %.0f%% %s" % [get_charge_ratio() * 100.0, "ready" if can_release_charge() else "charging"]
 			if _attack_phase == EntityState.STUNNED:
 				return "  state:   stunned (%.2fs)" % _stun_timer
 			return "  state:   %s (%.2fs)" % [phase_name.to_lower(), _attack_phase_timer]

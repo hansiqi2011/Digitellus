@@ -1,70 +1,163 @@
-[gd_resource type="Resource" script_class="ComboGraph" format=3 uid="uid://b41yh8i4ija8c"]
+[gd_resource type="Resource" script_class="ComboGraph" format=3]
 
-[ext_resource type="Script" uid="uid://csc0kkfpypmkh" path="res://lib/combo/ComboGraph.gd" id="1_63sta"]
-[ext_resource type="Script" uid="uid://de4bpws7xmfaw" path="res://lib/combo/ComboNode.gd" id="1_nqlp6"]
-[ext_resource type="Script" uid="uid://dgpxsc7um7gcc" path="res://lib/combo/ConditionGroup.gd" id="2_ja517"]
-[ext_resource type="Script" uid="uid://crq682pwpl2d1" path="res://lib/combo/ComboEffect.gd" id="2_pgpnh"]
-[ext_resource type="Script" uid="uid://bdm4k13oyvspi" path="res://lib/combo/ComboCondition.gd" id="3_vqw1x"]
-[ext_resource type="Script" uid="uid://4lhq5sohovf4" path="res://lib/combo/conditions/AttackIdCondition.gd" id="4_uyhm8"]
-[ext_resource type="Script" uid="uid://d3p5h0pjqyh56" path="res://lib/combo/conditions/AlwaysCondition.gd" id="4_x8s1a"]
-[ext_resource type="Script" uid="uid://cc10m5ycir1vv" path="res://lib/combo/effects/StunEffect.gd" id="7_r3d08"]
-[ext_resource type="Script" uid="uid://oo1vfkf6bekv" path="res://lib/combo/effects/DebugPrintEffect.gd" id="7_uyhm8"]
-[ext_resource type="Script" uid="uid://clddyeqt0mlfp" path="res://lib/KnockbackData.gd" id="8_3o035"]
-[ext_resource type="Script" uid="uid://dqywyqq1m27m0" path="res://lib/combo/effects/KnockbackEffect.gd" id="9_hvflf"]
+[ext_resource type="Script" path="res://lib/combo/ComboGraph.gd" id="1_graph"]
+[ext_resource type="Script" path="res://lib/combo/ComboState.gd" id="2_state"]
+[ext_resource type="Script" path="res://lib/combo/ComboTransition.gd" id="3_transition"]
+[ext_resource type="Script" path="res://lib/combo/behaviors/ChargeBehavior.gd" id="4_charge_behavior"]
+[ext_resource type="Script" path="res://lib/combo/behaviors/AttackBehavior.gd" id="5_attack_behavior"]
+[ext_resource type="Script" path="res://lib/combo/behaviors/RecoveryBehavior.gd" id="6_recovery_behavior"]
+[ext_resource type="Script" path="res://lib/combat/charge/ChargeConfig.gd" id="7_charge_config"]
+[ext_resource type="Script" path="res://lib/combat/charge/ChargeGain.gd" id="8_charge_gain"]
+[ext_resource type="Script" path="res://lib/combat/charge/ChargeGainPoint.gd" id="9_charge_point"]
+[ext_resource type="Script" path="res://lib/combo/effects/StunEffect.gd" id="10_stun"]
+[ext_resource type="Script" path="res://lib/combo/effects/KnockbackEffect.gd" id="11_knockback_effect"]
+[ext_resource type="Script" path="res://lib/KnockbackData.gd" id="12_knockback"]
+[ext_resource type="Script" path="res://lib/combat/modifiers/HitModifier.gd" id="13_hit_modifier"]
 
-[sub_resource type="Resource" id="Resource_3o035"]
-script = ExtResource("4_uyhm8")
-expected_id = "thrust"
-metadata/_custom_type_script = "uid://4lhq5sohovf4"
+[sub_resource type="Resource" id="ChargePoint_damage_min"]
+script = ExtResource("9_charge_point")
+time = 0.35
+value = 1.0
 
-[sub_resource type="Resource" id="Resource_r3d08"]
-script = ExtResource("2_ja517")
-conditions = Array[ExtResource("3_vqw1x")]([SubResource("Resource_3o035")])
-metadata/_custom_type_script = "uid://dgpxsc7um7gcc"
+[sub_resource type="Resource" id="ChargePoint_damage_max"]
+script = ExtResource("9_charge_point")
+time = 1.2
+value = 2.0
 
-[sub_resource type="Resource" id="Resource_66mdy"]
-script = ExtResource("7_uyhm8")
+[sub_resource type="Resource" id="ChargeGain_damage"]
+script = ExtResource("8_charge_gain")
+parameter = &"damage"
+points = Array[ExtResource("9_charge_point")]([SubResource("ChargePoint_damage_min"), SubResource("ChargePoint_damage_max")])
 
-[sub_resource type="Resource" id="Resource_uyhm8"]
-script = ExtResource("7_r3d08")
-duration = 1.0
-metadata/_custom_type_script = "uid://cc10m5ycir1vv"
+[sub_resource type="Resource" id="ChargePoint_range_min"]
+script = ExtResource("9_charge_point")
+time = 0.35
+value = 1.0
 
-[sub_resource type="Resource" id="Resource_hvflf"]
-script = ExtResource("8_3o035")
+[sub_resource type="Resource" id="ChargePoint_range_max"]
+script = ExtResource("9_charge_point")
+time = 1.2
+value = 1.25
+
+[sub_resource type="Resource" id="ChargeGain_range"]
+script = ExtResource("8_charge_gain")
+parameter = &"attack_range"
+points = Array[ExtResource("9_charge_point")]([SubResource("ChargePoint_range_min"), SubResource("ChargePoint_range_max")])
+
+[sub_resource type="Resource" id="ChargeConfig_down"]
+script = ExtResource("7_charge_config")
+required_duration = 0.35
+max_duration = 1.2
+gains = Array[ExtResource("8_charge_gain")]([SubResource("ChargeGain_damage"), SubResource("ChargeGain_range")])
+
+[sub_resource type="Resource" id="ChargeBehavior_down"]
+script = ExtResource("4_charge_behavior")
+config = SubResource("ChargeConfig_down")
+
+[sub_resource type="Resource" id="Transition_charge_success"]
+script = ExtResource("3_transition")
+event_kind = 5
+target_state_id = &"charged_down_attack"
+
+[sub_resource type="Resource" id="Transition_charge_failed"]
+script = ExtResource("3_transition")
+event_kind = 6
+target_state_id = &"charge_failed"
+
+[sub_resource type="Resource" id="Transition_charge_interrupted"]
+script = ExtResource("3_transition")
+event_kind = 7
+target_state_id = &"entry"
+
+[sub_resource type="Resource" id="State_charge_down"]
+script = ExtResource("2_state")
+state_id = &"charge_down"
+behavior = SubResource("ChargeBehavior_down")
+transitions = Array[ExtResource("3_transition")]([SubResource("Transition_charge_success"), SubResource("Transition_charge_failed"), SubResource("Transition_charge_interrupted")])
+
+[sub_resource type="Resource" id="AttackBehavior_charged_down"]
+script = ExtResource("5_attack_behavior")
+attack_mode_id = &"slash_down"
+charge_source_state_id = &"charge_down"
+
+[sub_resource type="Resource" id="State_charged_down"]
+script = ExtResource("2_state")
+state_id = &"charged_down_attack"
+behavior = SubResource("AttackBehavior_charged_down")
+
+[sub_resource type="Resource" id="RecoveryBehavior_failed"]
+script = ExtResource("6_recovery_behavior")
+duration = 0.25
+
+[sub_resource type="Resource" id="Transition_recovery_done"]
+script = ExtResource("3_transition")
+event_kind = 12
+target_state_id = &"entry"
+
+[sub_resource type="Resource" id="State_charge_failed"]
+script = ExtResource("2_state")
+state_id = &"charge_failed"
+behavior = SubResource("RecoveryBehavior_failed")
+transitions = Array[ExtResource("3_transition")]([SubResource("Transition_recovery_done")])
+timeout = 0.25
+
+[sub_resource type="Resource" id="Knockback_thrust"]
+script = ExtResource("12_knockback")
 type = "launch"
 force_x = 0.0
 force_y = -10.0
 duration = 5.0
-metadata/_custom_type_script = "uid://clddyeqt0mlfp"
 
-[sub_resource type="Resource" id="Resource_5d7y3"]
-script = ExtResource("9_hvflf")
-knockback = SubResource("Resource_hvflf")
-metadata/_custom_type_script = "uid://dqywyqq1m27m0"
+[sub_resource type="Resource" id="Stun_thrust"]
+script = ExtResource("10_stun")
+duration = 1.0
 
-[sub_resource type="Resource" id="Resource_ljyes"]
-script = ExtResource("1_nqlp6")
-node_id = "sword_01_thrust_followup"
-conditions = Array[ExtResource("2_ja517")]([SubResource("Resource_r3d08")])
-effects = Array[ExtResource("2_pgpnh")]([SubResource("Resource_66mdy"), SubResource("Resource_uyhm8"), SubResource("Resource_5d7y3")])
-metadata/_custom_type_script = "uid://de4bpws7xmfaw"
+[sub_resource type="Resource" id="KnockbackEffect_thrust"]
+script = ExtResource("11_knockback_effect")
+knockback = SubResource("Knockback_thrust")
 
-[sub_resource type="Resource" id="Resource_jo7o4"]
-script = ExtResource("4_x8s1a")
+[sub_resource type="Resource" id="AttackBehavior_thrust"]
+script = ExtResource("5_attack_behavior")
+attack_mode_id = &"thrust"
+hit_modifiers = Array[ExtResource("13_hit_modifier")]([SubResource("Stun_thrust"), SubResource("KnockbackEffect_thrust")])
 
-[sub_resource type="Resource" id="Resource_v4kt2"]
-script = ExtResource("2_ja517")
-conditions = Array[ExtResource("3_vqw1x")]([SubResource("Resource_jo7o4")])
+[sub_resource type="Resource" id="State_thrust"]
+script = ExtResource("2_state")
+state_id = &"sword_01_thrust_followup"
+behavior = SubResource("AttackBehavior_thrust")
+unlock_id = &"sword_01_thrust_followup"
 
-[sub_resource type="Resource" id="Resource_otqk0"]
-script = ExtResource("1_nqlp6")
-conditions = Array[ExtResource("2_ja517")]([SubResource("Resource_v4kt2")])
-children = Array[ExtResource("1_nqlp6")]([SubResource("Resource_ljyes")])
-metadata/_custom_type_script = "uid://de4bpws7xmfaw"
+[sub_resource type="Resource" id="Transition_down_press"]
+script = ExtResource("3_transition")
+event_kind = 0
+attack_id = &"slash_down"
+target_state_id = &"charge_down"
+
+[sub_resource type="Resource" id="Transition_down_buffer"]
+script = ExtResource("3_transition")
+event_kind = 2
+attack_id = &"slash_down"
+target_state_id = &"charge_down"
+
+[sub_resource type="Resource" id="Transition_thrust_press"]
+script = ExtResource("3_transition")
+event_kind = 0
+attack_id = &"thrust"
+target_state_id = &"sword_01_thrust_followup"
+
+[sub_resource type="Resource" id="Transition_thrust_buffer"]
+script = ExtResource("3_transition")
+event_kind = 2
+attack_id = &"thrust"
+target_state_id = &"sword_01_thrust_followup"
+
+[sub_resource type="Resource" id="State_entry"]
+script = ExtResource("2_state")
+state_id = &"entry"
+transitions = Array[ExtResource("3_transition")]([SubResource("Transition_down_press"), SubResource("Transition_down_buffer"), SubResource("Transition_thrust_press"), SubResource("Transition_thrust_buffer")])
 
 [resource]
 resource_name = "sword_combo_graph"
-script = ExtResource("1_63sta")
-root = SubResource("Resource_otqk0")
-metadata/_custom_type_script = "uid://csc0kkfpypmkh"
+script = ExtResource("1_graph")
+entry_state_id = &"entry"
+states = Array[ExtResource("2_state")]([SubResource("State_entry"), SubResource("State_charge_down"), SubResource("State_charged_down"), SubResource("State_charge_failed"), SubResource("State_thrust")])

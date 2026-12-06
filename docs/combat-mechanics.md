@@ -16,7 +16,7 @@
 7. [伤害与死亡](#7-伤害与死亡)
 8. [玩家输入与攻击操作](#8-玩家输入与攻击操作)
 9. [武器系统](#9-武器系统)
-10. [连击系统](#10-连击系统)
+10. [蓄力与事件连招系统](#10-蓄力与事件连招系统)
 11. [武器熟练度与解锁系统](#11-武器熟练度与解锁系统)
 12. [敌人 AI 战斗行为](#12-敌人-ai-战斗行为)
 
@@ -24,28 +24,27 @@
 
 ## 1. 实体状态机
 
-所有战斗实体（玩家、敌人）共用同一套攻击状态机（`EntityState`），共 6 个状态：
+所有战斗实体共用同一套行动状态机（`EntityState`），共 7 个状态：
 
-```
-IDLE ──────► WINDUP ──────► SWING ──────► COOLDOWN ──────► IDLE
-                │                │
-                │        (格挡成功时，对方进入)
-                │                ▼
-                └──────────── PARRIED
-                                        ↕ (任意时刻可被强制进入)
-                                     STUNNED
+```text
+IDLE → CHARGING → WINDUP → SWING → COOLDOWN → IDLE
+                      │
+                      └─ 对撞失败 → PARRIED
+
+任意攻击阶段 ──硬直──→ STUNNED → IDLE
 ```
 
 | 状态 | 说明 |
 |---|---|
-| `IDLE` | 待机，可接受攻击指令 |
-| `WINDUP` | 攻击前摇，持续 `windup` 秒；结束瞬间触发格挡判定 |
+| `IDLE` | 待机，可接受攻击或蓄力指令 |
+| `CHARGING` | 前摇之前的蓄力，不参与格挡 |
+| `WINDUP` | 攻击前摇；结束瞬间触发格挡判定 |
 | `SWING` | 攻击有效帧，每物理帧执行命中扫描 |
-| `COOLDOWN` | 攻击后摇，持续 `cooldown` 秒；冷却结束后回到 `IDLE` |
-| `PARRIED` | 被格挡，持续 `parried_duration` 秒；此时间通常长于普通冷却 |
-| `STUNNED` | 硬直，由 `_stun_timer` 驱动；锁定所有输入和攻击，物理照常运行 |
+| `COOLDOWN` | 攻击或失败后摇；计时结束后回到 `IDLE` |
+| `PARRIED` | 被格挡，持续 `parried_duration` 秒 |
+| `STUNNED` | 硬直；锁定输入和攻击，物理照常运行 |
 
-> **优先级**：`STUNNED` 可在任意时刻覆盖其他状态，硬直结束后强制回到 `IDLE`。
+`STUNNED`、死亡和场景切换会清除瞬时蓄力状态。
 
 ---
 
@@ -242,7 +241,7 @@ IDLE ──────► WINDUP ──────► SWING ──────
 | 被格挡惩罚 | 1.00s |
 | 特性 | 重击，冷却极长，**速度伤害加成** |
 
-**速度伤害加成**（`lance.gd`）：攻击时记录当前速度 `swing_velocity`，每 1 px/s → +`0.05` 附加伤害。例如以 300 px/s 冲刺攻击时，附加伤害 +15。
+**速度伤害加成**（`SpeedDamageModifier`）：在攻击进入 `SWING` 时采样并冻结速度，每 1 px/s → +`0.05` 附加伤害。同一次 SWING 命中的所有目标使用同一速度快照。
 
 **骑枪的攻击动作对比：**
 
@@ -254,76 +253,86 @@ IDLE ──────► WINDUP ──────► SWING ──────
 
 ---
 
-## 10. 连击系统
+## 10. 蓄力与事件连招系统
 
-连击系统通过**树状结构**（`ComboGraph`）定义攻击序列，运行时由 `ComboController` 遍历。
+连招由事件驱动状态图 `ComboGraph` 定义，运行时由 `ComboRuntime` 维护单一当前状态。共享 Resource 只保存配置，运行时历史、事件队列和蓄力进度互不写回配置。
 
-### 数据结构
+### 图结构
 
-```
+```text
 ComboGraph
-└── root: ComboNode
-    ├── 子节点 A（conditions, effects）
-    │   ├── 子节点 A1
-    │   └── 子节点 A2
-    └── 子节点 B（conditions, effects）
+├── entry_state_id
+└── states: ComboState[]
+    ├── behavior: ComboBehavior?
+    └── transitions: ComboTransition[]
+        ├── event_kind
+        ├── attack_id（可选过滤）
+        ├── guards（全部 AND）
+        └── target_state_id
 ```
 
-每个 `ComboNode` 包含：
-- `node_id`：唯一标识符，用于解锁系统
-- `conditions`：触发条件（OR 组 of AND 组），见下文
-- `effects`：命中效果，见下文
-- `children`：下一步可接续的节点列表
+- 节点表示跨时间持续的状态或输入序列检查点。
+- 边消费事件并执行无副作用 Guard。
+- OR 使用多条边表达；同一事件同时匹配多条边属于配置错误。
+- 图允许分支汇合和循环，不再复制递归子树。
 
-### 触发流程
+### 节点行为
 
-```
-攻击按键按下
-    ↓
-IDLE 状态 → _start_attack(attack_id)
-    ↓
-ComboController.start(ctx) → 在根节点子集中匹配条件
-    ↓
-找到匹配节点 → 执行该节点 effects（可修改本次攻击参数）
-    ↓
-SWING 期间，玩家按下下一个攻击键 → 缓冲至 _attack_queue
-    ↓
-SWING 结束 → _on_swing_ended()
-    ↓
-ComboController.advance(ctx) → 在当前节点子集中匹配条件
-    ↓
-找到匹配节点 → 执行 effects，直接进入下一次 SWING（跳过 COOLDOWN）
-找不到匹配 → reset()，以普通攻击重新开始
-```
-
-### 连击条件（ComboCondition）
-
-| 类型 | 触发时机 |
+| Behavior | 作用 |
 |---|---|
-| `AlwaysCondition` | 无条件，始终匹配 |
-| `AttackIdCondition` | 要求本次攻击 ID 匹配（如 `slash_horizontal`） |
-| `DirectionCondition` | 要求当前移动方向（`up` / `down` / `left` / `right`） |
-| `OnHitCondition` | 要求本次 SWING 命中了目标 |
-| `OnParryCondition` | 要求本次 SWING 格挡成功 |
-| `CustomCondition` | 任意 GDScript 表达式 |
+| `ChargeBehavior` | 进入 `CHARGING`，累计一次 `ActiveCharge` |
+| `AttackBehavior` | 选择 AttackMode、解析蓄力增益并启动攻击 |
+| `RecoveryBehavior` | 使用现有 `COOLDOWN` 状态执行失败后摇 |
+| `null` | 仅记录输入序列走到的阶段 |
 
-条件组结构：`ConditionGroup` 内为 **AND** 关系，多个 `ConditionGroup` 之间为 **OR** 关系。
+### 蓄力流程
 
-### 连击效果（ComboEffect）
+蓄力发生在前摇之前，不参与格挡：
 
-| 类型 | 作用 |
-|---|---|
-| `DamageMultiplierEffect` | 乘算伤害系数（如 `×1.5`） |
-| `DamageBonusEffect` | 加算固定伤害 |
-| `DamageExpressionEffect` | 任意 GDScript 伤害表达式 |
-| `KnockbackEffect` | 覆盖本次攻击的击退参数 |
-| `StunEffect` | 命中时对目标施加指定时长的硬直 |
-| `OverrideAttackModeEffect` | 将本次攻击的 `AttackMode` 替换为另一个已注册的模式 |
-| `CancelWindupEffect` | 取消前摇，连击接续时直接进入 SWING（零延迟） |
-| `DebugPrintEffect` | 输出调试日志 |
-| `CustomEffect` | 任意 GDScript 逻辑 |
+```text
+IDLE → CHARGING → WINDUP → SWING → COOLDOWN → IDLE
+```
 
-效果通过 `HitContext` 传递和修改。`HitContext` 包含攻击者、目标、`attack_id`、`direction`、基础伤害、最终伤害、击退数据、硬直时长等字段；效果执行后，这些字段的修改会被后续逻辑采用。
+`ChargeConfig.required_duration` 为 `0` 时蓄力可选；大于 `0` 时，提前释放产生 `CHARGE_FAILED`。成功、失败和中断都作为事件沿图分支处理，不在 AttackMode 中硬编码后备攻击。
+
+增益使用按实际秒数定义的分段线性点列。未列出的 AttackMode 参数保留原值。每次成功释放都先深拷贝为 `ResolvedAttackMode`，不会修改共享武器配置。
+
+剑的 `slash_down` 是第一条必要蓄力路径：
+
+| 参数 | 值 |
+|---|---:|
+| 必要时间 | 0.35s |
+| 满蓄时间 | 1.20s |
+| 满蓄伤害倍率 | 2.0× |
+| 满蓄范围倍率 | 1.25× |
+| 提前释放 | 0.25s 失败后摇 |
+| 满蓄行为 | `HOLD`，等待松键 |
+
+### 输入缓冲
+
+SWING 中只缓冲第一个后继攻击。上一招结束后才选择目标节点并从零开始蓄力；上一招结束前已经松键时，以零秒蓄力立即解析成功或失败。蓄力期间其他攻击键被忽略。
+
+### 结算上下文
+
+```text
+AttackMode（共享配置）
+→ ResolvedAttackMode（本次攻击快照）
+→ AttackContext（每次攻击一个）
+→ HitContext（每个目标一个）
+→ HitResult（提交后结果）
+```
+
+- `AttackModifier` 在 SWING 开始、冻结速度后执行一次。
+- `HitModifier` 在每个目标提交伤害前执行。
+- `HitEffect` 在伤害、击退和硬直提交后执行副作用。
+- 纯表达式只接收白名单数值；需要对象访问或副作用时使用明确阶段的 `.gd` 类型。
+
+### 生命周期
+
+- 暂停时蓄力计时冻结。
+- `STUNNED` 和死亡必定取消蓄力。
+- 普通受伤、移动、跳跃和转向由 ChargeConfig 策略决定。
+- 蓄力、图状态和输入缓冲属于瞬时战斗状态，不写入存档。
 
 ---
 

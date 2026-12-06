@@ -1,12 +1,9 @@
 class_name Weapon
 extends AttackMode
 
-## 武器基类（Resource）。
-## 继承 AttackMode，自身即为一种攻击模式。
-## 装备时直接注册到 Entity 的攻击模式注册表，无需额外包装。
-##
-## 子类可 override on_hit() 实现特殊伤害效果（如速度加成、元素附魔等）。
-## override _apply_config() 以处理武器专属 JSON 字段。
+## 武器基类（Resource），继承 AttackMode。
+## 装备时注册静态攻击参数；运行时伤害由 Entity 上下文管线统一提交。
+## 武器专属计算通过 attack_modifiers / hit_modifiers / hit_effects 组合。
 
 # ══════════════════════════════════════════════════════════════
 # 武器专属字段（AttackMode 中无对应字段）
@@ -48,9 +45,10 @@ var weight: String = "light"
 ## 影响伤害类型计算（待实现）。
 var edge_type: String = "sharp"
 
-## 挥击瞬间宿主的速度（px/s），由 Player.try_attack() 写入，供子类 on_hit() 读取。
-## Lance 等子类通过此字段获取冲击速度实现速度加成伤害。
-var swing_velocity: Vector2 = Vector2.ZERO
+## 武器级修饰器，对使用该武器的全部攻击生效。
+var attack_modifiers: Array[AttackModifier] = []
+var hit_modifiers: Array[HitModifier] = []
+var hit_effects: Array[HitEffect] = []
 
 ## 攻击姿势注册表：{ attack_id: AttackMode }
 ## 由 _apply_config() 从 JSON 的 attacks 字段构建。
@@ -66,15 +64,7 @@ var combo_graph: ComboGraph = null
 var affinity: WeaponAffinity = null
 
 # ══════════════════════════════════════════════════════════════
-# 命中回调（虚方法）
-# ══════════════════════════════════════════════════════════════
-
-## 命中回调。由 Player._on_hit() 调用。
-## 子类 override 以实现特殊效果（如速度加成伤害、元素附魔等）。
-## 返回实际造成的伤害值，供日志记录。
-func on_hit(target: Entity) -> int:
-	target.take_damage(damage, self)
-	return damage
+# 命中逻辑由 Entity 的统一上下文管线执行。
 
 # ══════════════════════════════════════════════════════════════
 # CONFIG APPLICATION（由 WeaponFactory 调用）

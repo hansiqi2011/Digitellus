@@ -14,6 +14,7 @@
 [ext_resource type="Script" uid="uid://dnux5snvnld05" path="res://lib/game_over_screen.gd" id="11_gameover"]
 [ext_resource type="Script" uid="uid://lry0qtqy28d7" path="res://lib/pause_menu.gd" id="12_pause"]
 [ext_resource type="PackedScene" uid="uid://ct5ffhoujfnn5" path="res://scenes/dialogue/dialogue_display.tscn" id="13_dlg"]
+[ext_resource type="Script" path="res://lib/charge_bar.gd" id="15_chargebar"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_ground"]
 size = Vector2(2048, 64)
@@ -74,7 +75,7 @@ floor_snap_length = 6.0
 script = ExtResource("3_player")
 weapon_id = "lance"
 config_path = "res://data/entities/player-controled-roles/Judas.json"
-hud_stats_fields = Array[String](["hp", "atk", "def", "spd_x", "spd_y", "stamina", "windup", "cd"])
+hud_stats_fields = Array[String](["hp", "atk", "def", "spd_x", "spd_y", "stamina", "weapon", "atk_phase"])
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="Judas" index="0" unique_id=1195874621]
 shape = SubResource("RectangleShape2D_player")
@@ -158,11 +159,19 @@ offset_bottom = 28.0
 script = ExtResource("10_hpbar")
 player_path = NodePath("../../Judas")
 
-[node name="BtnTestDialogue" type="Button" parent="HUD" index="2" unique_id=-1694967295]
+[node name="ChargeBar" type="ProgressBar" parent="HUD" index="2"]
 offset_left = 8.0
 offset_top = 36.0
 offset_right = 208.0
-offset_bottom = 60.0
+offset_bottom = 56.0
+script = ExtResource("15_chargebar")
+player_path = NodePath("../../Judas")
+
+[node name="BtnTestDialogue" type="Button" parent="HUD" index="3" unique_id=-1694967295]
+offset_left = 8.0
+offset_top = 64.0
+offset_right = 208.0
+offset_bottom = 88.0
 text = "触发测试对话"
 
 [node name="StaticBody2D" type="StaticBody2D" parent="." index="9" unique_id=1655878720]
