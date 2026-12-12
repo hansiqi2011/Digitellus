@@ -74,6 +74,7 @@ script = ExtResource("2_state")
 state_id = &"charge_down"
 behavior = SubResource("ChargeBehavior_down")
 transitions = Array[ExtResource("3_transition")]([SubResource("Transition_charge_success"), SubResource("Transition_charge_failed"), SubResource("Transition_charge_interrupted")])
+editor_position = Vector2(400, 40)
 
 [sub_resource type="Resource" id="AttackBehavior_charged_down"]
 script = ExtResource("5_attack_behavior")
@@ -84,6 +85,7 @@ charge_source_state_id = &"charge_down"
 script = ExtResource("2_state")
 state_id = &"charged_down_attack"
 behavior = SubResource("AttackBehavior_charged_down")
+editor_position = Vector2(760, 40)
 
 [sub_resource type="Resource" id="RecoveryBehavior_failed"]
 script = ExtResource("6_recovery_behavior")
@@ -100,6 +102,7 @@ state_id = &"charge_failed"
 behavior = SubResource("RecoveryBehavior_failed")
 transitions = Array[ExtResource("3_transition")]([SubResource("Transition_recovery_done")])
 timeout = 0.25
+editor_position = Vector2(760, 280)
 
 [sub_resource type="Resource" id="Knockback_thrust"]
 script = ExtResource("12_knockback")
@@ -126,6 +129,7 @@ script = ExtResource("2_state")
 state_id = &"sword_01_thrust_followup"
 behavior = SubResource("AttackBehavior_thrust")
 unlock_id = &"sword_01_thrust_followup"
+editor_position = Vector2(400, 420)
 
 [sub_resource type="Resource" id="Transition_down_press"]
 script = ExtResource("3_transition")

@@ -6,6 +6,7 @@ func _ready() -> void:
 	_test_linear_charge_gain()
 	_test_attack_mode_snapshot_isolation()
 	_test_combo_graph_resource()
+	_test_combo_graph_validation()
 	_test_entity_charge_outcomes()
 	_test_charge_graph_branches()
 	if _failures.is_empty():
@@ -47,10 +48,38 @@ func _test_combo_graph_resource() -> void:
 	_expect(graph != null, "sword combo graph must load")
 	if graph == null:
 		return
-	var index := graph.build_index()
-	_expect(index.has(&"entry"), "combo graph must contain entry")
-	_expect(index.has(&"charge_down"), "combo graph must contain charged input state")
-	_expect(index.has(&"charged_down_attack"), "combo graph must contain charged attack state")
+	var state_ids: Dictionary = {}
+	for state in graph.states:
+		if state != null:
+			state_ids[state.state_id] = true
+	_expect(state_ids.has(&"entry"), "combo graph must contain entry")
+	_expect(state_ids.has(&"charge_down"), "combo graph must contain charged input state")
+	_expect(state_ids.has(&"charged_down_attack"), "combo graph must contain charged attack state")
+
+func _test_combo_graph_validation() -> void:
+	var graph := ComboGraph.new()
+	graph.entry_state_id = &"entry"
+	var entry := ComboState.new()
+	entry.state_id = &"entry"
+	entry.editor_position = Vector2(32.0, 48.0)
+	graph.states = [entry]
+	_expect(graph.validate().is_empty(), "minimal combo graph must pass reusable validation")
+	var unreachable := ComboState.new()
+	unreachable.state_id = &"orphan"
+	var broken := ComboTransition.new()
+	broken.target_state_id = &"missing"
+	entry.transitions = [broken]
+	graph.states = [entry, unreachable]
+	var errors := graph.validate()
+	_expect(_has_error(errors, "missing state"), "validator must report dangling transition targets")
+	_expect(_has_error(errors, "unreachable"), "validator must report unreachable states")
+	_expect(entry.editor_position == Vector2(32.0, 48.0), "editor layout must be stored on ComboState")
+
+func _has_error(errors: PackedStringArray, fragment: String) -> bool:
+	for error in errors:
+		if error.contains(fragment):
+			return true
+	return false
 
 func _expect(condition: bool, message: String) -> void:
 	if not condition:
@@ -81,8 +110,29 @@ func _test_entity_charge_outcomes() -> void:
 	_expect(not entity.is_charging(), "AUTO_RELEASE must resolve at max duration")
 	entity.free()
 
+func _reachable_subgraph(source: ComboGraph) -> ComboGraph:
+	var filtered := ComboGraph.new()
+	filtered.entry_state_id = source.entry_state_id
+	var index: Dictionary = {}
+	for state in source.states:
+		if state != null and not index.has(state.state_id):
+			index[state.state_id] = state
+	var pending: Array[StringName] = [source.entry_state_id]
+	var included: Dictionary = {}
+	while not pending.is_empty():
+		var state_id: StringName = pending.pop_back()
+		if included.has(state_id) or not index.has(state_id):
+			continue
+		included[state_id] = true
+		var state := index[state_id] as ComboState
+		filtered.states.append(state)
+		for transition in state.transitions:
+			if transition != null:
+				pending.append(transition.target_state_id)
+	return filtered
+
 func _test_charge_graph_branches() -> void:
-	var graph := load("res://data/combos/sword_basic_combo.tres") as ComboGraph
+	var graph := _reachable_subgraph(load("res://data/combos/sword_basic_combo.tres") as ComboGraph)
 	var entity := Entity.new()
 	var runtime := ComboRuntime.new()
 	runtime.configure(entity, graph, null)
